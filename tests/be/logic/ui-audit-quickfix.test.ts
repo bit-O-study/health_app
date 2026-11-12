@@ -338,3 +338,13 @@ describe("UI 검수 — 커뮤니티 목록 최소 높이에서도 탭 여백을
     expect(src).not.toContain('"app-page mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] w-full');
   });
 });
+
+describe("UI 검수 — 안드로이드 WebView 네이티브 스크롤바", () => {
+  it("MainActivity 가 WebView 의 가로·세로 네이티브 스크롤바를 끈다(CSS 로는 안 꺼진다)", () => {
+    const java = read("android/app/src/main/java/app/helssu/twa/MainActivity.java");
+    expect(java).toContain("webView.setVerticalScrollBarEnabled(false);");
+    expect(java).toContain("webView.setHorizontalScrollBarEnabled(false);");
+    // 웹 쪽(모바일 브라우저·PWA)은 터치 기기에서 CSS 로 숨긴다
+    expect(read("src/styles/globals.css")).toMatch(/@media \(pointer: coarse\) \{\s*html,\s*body,\s*\* \{\s*scrollbar-width: none;/);
+  });
+});

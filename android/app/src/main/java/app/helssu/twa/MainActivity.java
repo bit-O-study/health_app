@@ -87,6 +87,12 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = this.getBridge().getWebView();
 
+        // 🔴 WebView 의 '네이티브' 스크롤바(오른쪽 가는 막대)를 끈다. 웹의 CSS scrollbar-width 는 이 막대에
+        // 안 먹는다. 앱이 상태바 밑까지 그려서(viewport-fit=cover) 이 막대가 상태바(시간·배터리) 높이까지
+        // 길게 잡혔다(2026-11-12 사용자 지적). 웹 쪽 규칙은 globals.css 의 @media (pointer: coarse).
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+
         loadOAuthCallback(getIntent(), webView);
 
         // 웹에서 OS 설정 화면을 열 수 있는 JS 브릿지(window.HelssuNative).

@@ -22,6 +22,22 @@ import {
   type SessionMinutes,
 } from "@/features/profile/survey-extra";
 import { parseWeightSteps } from "@/features/routine/weight-steps";
+import { EMPTY_STRENGTH_RECORDS, type StrengthRecords } from "@/features/profile/strength-records";
+
+export async function getStrengthRecords(): Promise<StrengthRecords | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("big_three_records")
+    .select("squat_1rm_kg, bench_press_1rm_kg, deadlift_1rm_kg, ohp_1rm_kg, pull_up_reps")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error) return null;
+  return data ?? EMPTY_STRENGTH_RECORDS;
+}
 
 export type UserProfile = {
   gender: Gender;

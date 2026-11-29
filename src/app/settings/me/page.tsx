@@ -7,7 +7,7 @@ import { Section } from "@/components/ui/compact";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { signOut } from "@/features/auth/actions";
 import { WithdrawButton } from "@/features/account/components/withdraw-button";
-import { getUserProfile } from "@/features/profile/data-access";
+import { getStrengthRecords, getUserProfile } from "@/features/profile/data-access";
 import {
   bmiOf,
   bmiCategory,
@@ -16,6 +16,7 @@ import {
   BODY_TYPE_OPTIONS,
 } from "@/features/profile/data";
 import { NicknameEditor } from "@/features/profile/components/nickname-editor";
+import { StrengthEditor } from "@/features/profile/components/strength-records-editor";
 import { getRecentExerciseCompletions } from "@/features/routine/exercise-completions";
 import { computeScore } from "@/features/routine/score";
 import { getFoodLogsForDate } from "@/features/diet/data-access";
@@ -38,9 +39,10 @@ export default async function MyPage() {
   if (!profile) redirect("/onboarding");
 
   const today = seoulYmd();
-  const [completions, logs] = await Promise.all([
+  const [completions, logs, strengthRecords] = await Promise.all([
     getRecentExerciseCompletions(90),
     getFoodLogsForDate(today),
+    getStrengthRecords(),
   ]);
 
   const done = completions.filter((c) => c.status === "done");
@@ -123,6 +125,14 @@ export default async function MyPage() {
               unit="kg"
             />
           </div>
+        </Section>
+
+        <Section label="5대 운동 기록" testId="strength-records">
+          {strengthRecords ? (
+            <StrengthEditor records={strengthRecords} />
+          ) : (
+            <p className="app-card p-3 text-sm text-muted">5대 운동 기록을 불러오지 못했어요.</p>
+          )}
         </Section>
 
         {/* 오늘 식단 */}

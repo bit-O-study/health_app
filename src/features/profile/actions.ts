@@ -20,8 +20,28 @@ import {
   withWeightStep,
 } from "@/features/routine/weight-steps";
 import { toUserError } from "@/lib/user-error";
+import { parseStrengthRecords } from "@/features/profile/strength-records";
 
 export type SaveProfileResult = { ok: true } | { ok: false; error: string };
+
+export async function saveStrengthRecordsAction(formData: FormData): Promise<SaveProfileResult> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "로그인이 필요합니다." };
+
+  const records = parseStrengthRecords(formData);
+  if (!records) {
+    return { ok: false, error: "중량은 0.01~999.99kg(소수 둘째 자리까지), 풀업은 0~999회(정수)로 입력해주세요." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("big_three_records")
+    .upsert({ user_id: user.id, ...records }, { onConflict: "user_id" });
+  if (error) return { ok: false, error: toUserError(error) };
+
+  revalidatePath("/settings/me");
+  return { ok: true };
+}
 
 /** 운동 목표 + 목표치(선택). goal 만 있고 목표치는 종류에 맞는 것만 저장한다. */
 export type GoalInput = {

@@ -9,6 +9,13 @@ import type { SetDetail } from "@/features/routine/set-details";
 
 export type SetValue = { w: number | null; reps: number };
 
+export function replaceRemainingSets(plan: SetDetail[], done: number, actual: SetValue[], remaining: SetDetail[]) {
+  const completed = plan.slice(0, done).map((set, i) =>
+    actual[i] ? { weightKg: actual[i].w, reps: actual[i].reps } : set,
+  );
+  return [...completed, ...remaining];
+}
+
 /**
  * i 번째(0부터) 세트의 값.
  * - 세트별 계획이 없으면 칸의 값(`flat`) 그대로.

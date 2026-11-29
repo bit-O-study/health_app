@@ -10,8 +10,10 @@
 
 import { seoulTodayYmd } from "@/features/workout-timer/timer-store";
 import { pickSetsDone } from "@/features/workout-timer/sets-done";
+import type { SetDetail } from "@/features/routine/set-details";
 
 export type MainEdit = {
+  sessionPlan?: { exerciseId: string; details: SetDetail[] };
   w: number | null;
   reps: number;
   sets: number;

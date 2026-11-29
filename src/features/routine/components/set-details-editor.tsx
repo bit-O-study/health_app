@@ -6,9 +6,9 @@ import { Plus, Wand2, X } from "lucide-react";
 import { PlateHint } from "@/features/routine/components/plate-hint";
 import { SetSchemePicker } from "@/features/routine/components/set-scheme-picker";
 import { describeSetPattern } from "@/features/routine/set-scheme";
-import type { SetDetail } from "@/features/routine/set-details";
+import { expandSetGroups, groupConsecutiveSets, type SetDetail } from "@/features/routine/set-details";
 
-type Draft = { weight: string; reps: string };
+type Draft = { weight: string; reps: string; count: number };
 
 /**
  * 무게·횟수 고정이 꺼진 상태에서 세트 방식을 쓰려 할 때의 입구.
@@ -76,10 +76,11 @@ function EnableWeightsPrompt({
 }
 
 function draftsToDetails(rows: Draft[]): SetDetail[] {
-  return rows.map((r) => ({
+  return expandSetGroups(rows.map((r) => ({
+    count: r.count,
     weightKg: r.weight.trim() === "" ? null : Number(r.weight),
     reps: Number(r.reps),
-  }));
+  })));
 }
 
 /**
@@ -135,25 +136,34 @@ export function SetDetailsEditor({
   const [perSet, setPerSet] = useState(
     !onlySets && !!setDetails && setDetails.length > 0,
   );
+  const [grouped, setGrouped] = useState(() =>
+    !!setDetails && groupConsecutiveSets(setDetails).length < setDetails.length,
+  );
   const [rows, setRows] = useState<Draft[]>(() =>
     setDetails && setDetails.length > 0
-      ? setDetails.map((s) => ({
+      ? groupConsecutiveSets(setDetails).map((s) => ({
+          count: s.count,
           weight: s.weightKg === null ? "" : String(s.weightKg),
           reps: String(s.reps),
         }))
-      : [{ weight, reps: String(reps) }],
+      : [{ weight, reps: String(reps), count: 1 }],
   );
 
   function emit(next: Draft[]) {
     setRows(next);
     onSetDetailsChange(draftsToDetails(next));
   }
-  function enable() {
+  const totalSets = rows.reduce((total, row) => total + row.count, 0);
+
+  function enable(asGroups: boolean) {
     const n = Math.min(20, Math.max(1, sets || 1));
-    const seeded = Array.from({ length: n }, () => ({
+    const seeded = Array.from({ length: asGroups ? 1 : n }, () => ({
+      count: asGroups ? n : 1,
       weight,
       reps: String(reps),
     }));
+    if (asGroups && n < 20) seeded.push({ ...seeded[0], count: 1 });
+    setGrouped(asGroups);
     setRows(seeded);
     setPerSet(true);
     onSetDetailsChange(draftsToDetails(seeded));
@@ -163,21 +173,23 @@ export function SetDetailsEditor({
     onSetDetailsChange(null);
   }
   function addRow() {
-    if (rows.length >= 20) return;
+    if (totalSets >= 20) return;
     const last = rows[rows.length - 1];
-    emit([...rows, last ? { ...last } : { weight: "", reps: "10" }]);
+    emit([...rows, { ...last, count: 1 }]);
   }
   function removeRow(i: number) {
-    if (rows.length <= Math.max(1, minSets)) return;
+    if (totalSets - rows[i].count < Math.max(1, minSets)) return;
     emit(rows.filter((_, idx) => idx !== i));
   }
-  function patch(i: number, key: keyof Draft, val: string) {
+  function patch(i: number, key: "weight" | "reps", val: string) {
     emit(rows.map((r, idx) => (idx === i ? { ...r, [key]: val } : r)));
   }
 
   /** 세트 방식으로 한 번에 채우기 — 세트별 모드로 바꾸면서 값을 넣는다. */
   function applyScheme(details: SetDetail[]) {
+    setGrouped(false);
     const next = details.map((d) => ({
+      count: 1,
       weight: d.weightKg === null ? "" : String(d.weightKg),
       reps: String(d.reps),
     }));
@@ -221,10 +233,10 @@ export function SetDetailsEditor({
           {rows.map((row, i) => (
             <div key={i} className="flex flex-wrap items-center gap-1.5">
               <span className="w-9 shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                {i + 1}세트
+                {i + 1}{grouped ? "묶음" : "세트"}
               </span>
               <input
-                aria-label={`${i + 1}세트 무게(kg)`}
+                aria-label={`${i + 1}${grouped ? "묶음" : "세트"} 무게(kg)`}
                 type="number"
                 inputMode="decimal"
                 placeholder="kg"
@@ -237,7 +249,7 @@ export function SetDetailsEditor({
                 kg ×
               </span>
               <input
-                aria-label={`${i + 1}세트 횟수`}
+                aria-label={`${i + 1}${grouped ? "묶음" : "세트"} 횟수`}
                 type="number"
                 inputMode="numeric"
                 value={row.reps}
@@ -248,29 +260,67 @@ export function SetDetailsEditor({
               <span className="text-xs text-zinc-500 dark:text-zinc-400">
                 회
               </span>
+              {grouped && (
+                <select
+                  aria-label={`${i + 1}묶음 세트 수`}
+                  value={row.count}
+                  disabled={disabled}
+                  onChange={(e) => emit(rows.map((r, idx) =>
+                    idx === i ? { ...r, count: Number(e.target.value) } : r,
+                  ))}
+                  className="h-9 rounded-md border app-field px-1 text-sm"
+                >
+                  {Array.from({ length: 20 - totalSets + row.count }, (_, idx) => (
+                    <option key={idx} value={idx + 1} disabled={totalSets - row.count + idx + 1 < minSets}>
+                      {idx + 1}세트
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
-                aria-label="세트 삭제"
+                aria-label={grouped ? `${i + 1}묶음 삭제` : "세트 삭제"}
                 onClick={() => removeRow(i)}
-                disabled={disabled || rows.length <= Math.max(1, minSets)}
+                disabled={disabled || totalSets - row.count < Math.max(1, minSets)}
                 className="flex relative h-8 w-8 after:absolute after:-inset-1.5 after:content-[''] items-center justify-center rounded-md text-zinc-400 dark:text-zinc-500 transition hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 disabled:opacity-40"
               >
                 <X aria-hidden="true" size={15} />
               </button>
             </div>
           ))}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={addRow}
-              disabled={disabled || rows.length >= 20}
+              disabled={disabled || totalSets >= 20}
               className="inline-flex relative h-8 after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] items-center gap-1 rounded-md border border-dashed border-zinc-300 dark:border-zinc-600 px-2.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 transition hover:border-brand/40 hover:text-brand disabled:opacity-50"
             >
               <Plus aria-hidden="true" size={13} />
-              세트 추가
+              {grouped ? "중량 묶음 추가" : "세트 추가"}
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                if (grouped) {
+                  setRows(rows.flatMap((row) =>
+                    Array.from({ length: row.count }, () => ({ ...row, count: 1 })),
+                  ));
+                } else {
+                  setRows(groupConsecutiveSets(draftsToDetails(rows)).map((group) => ({
+                    weight: group.weightKg === null ? "" : String(group.weightKg),
+                    reps: String(group.reps),
+                    count: group.count,
+                  })));
+                }
+                setGrouped(!grouped);
+              }}
+              className="min-h-9 text-xs font-semibold text-brand"
+            >
+              {grouped ? "세트별 다르게" : "중량 묶음 편집"}
             </button>
             <SetSchemePicker
-              sets={rows.length}
+              sets={totalSets}
               reps={Number(rows[0]?.reps) || reps}
               weightKg={
                 rows[0]?.weight.trim() ? Number(rows[0].weight) : null
@@ -329,11 +379,20 @@ export function SetDetailsEditor({
           />
           <button
             type="button"
-            onClick={enable}
+            onClick={() => enable(false)}
             disabled={disabled}
             className="inline-flex relative h-7 after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] items-center rounded-md border app-field px-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300 transition hover:border-brand/40 hover:text-brand"
           >
             세트별 다르게
+          </button>
+          <button
+            type="button"
+            onClick={() => enable(true)}
+            disabled={disabled || !Number.isInteger(sets) || sets < 1 || sets > 20}
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border app-field px-2 text-xs font-semibold text-brand disabled:opacity-50"
+          >
+            <Plus aria-hidden="true" size={13} />
+            {sets === 20 ? "중량 묶음 편집" : "중량 묶음 추가"}
           </button>
           {/* 균일 모드에서도 방식만 고르면 바로 세트별로 채워진다 —
               드롭세트를 하려고 먼저 '세트별 다르게' 를 누를 필요가 없다. */}

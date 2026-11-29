@@ -5,6 +5,7 @@ import { overloadPlan, usualReps } from "@/features/routine/overload";
 import type { ProgressRecord } from "@/features/routine/progress";
 import {
   recordedSetDetails,
+  replaceRemainingSets,
   SCRUB_DEAD_PX,
   SCRUB_PX_PER_STEP,
   scrubSteps,
@@ -19,6 +20,16 @@ const PYRAMID = [
 ];
 
 describe("운동모드 · 지금 세트의 무게·횟수(2026-10-14)", () => {
+  it("남은 중량 묶음을 바꿔도 완료 세트의 실제 중량·횟수를 보존한다", () => {
+    const plan = replaceRemainingSets(PYRAMID, 2, [{ w: 55, reps: 11 }], [
+      { weightKg: 85, reps: 5 }, { weightKg: 85, reps: 5 }, { weightKg: 90, reps: 5 },
+    ]);
+    expect(plan).toEqual([
+      { weightKg: 55, reps: 11 }, PYRAMID[1],
+      { weightKg: 85, reps: 5 }, { weightKg: 85, reps: 5 }, { weightKg: 90, reps: 5 },
+    ]);
+    expect(setValueAt(4, plan, { w: null, reps: 10 })).toEqual({ w: 90, reps: 5 });
+  });
   it("세트별 계획이 없으면 칸의 값 그대로 — 45kg 로 바꿨으면 45kg(계획의 80kg 이 아니다)", () => {
     expect(setValueAt(0, null, { w: 45, reps: 13 })).toEqual({ w: 45, reps: 13 });
     expect(setValueAt(2, [], { w: 45, reps: 13 })).toEqual({ w: 45, reps: 13 });

@@ -1,12 +1,34 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  expandSetGroups,
+  groupConsecutiveSets,
   isValidSetDetails,
   parseSetDetails,
   summarizeSetDetails,
   toRowFields,
   type SetDetail,
 } from "@/features/routine/set-details";
+import { setValueAt } from "@/features/workout-timer/set-target";
+
+it("벤치 중량 묶음을 저장하고 운동 순서대로 읽은 뒤 두 묶음으로 복원한다", () => {
+  const groups = [
+    { weightKg: 85, reps: 5, count: 4 },
+    { weightKg: 90, reps: 5, count: 1 },
+  ];
+  const saved = toRowFields({ sets: 4, weightKg: 85, reps: 5, setDetails: expandSetGroups(groups) });
+  expect(saved.sets).toBe(5);
+  const plan = parseSetDetails(saved.set_details)!;
+  const values = plan.map((_, i) => setValueAt(i, plan, { w: null, reps: 10 }));
+  expect(values.map((set) => set.w)).toEqual([85, 85, 85, 85, 90]);
+  expect(values.map((set) => set.reps)).toEqual([5, 5, 5, 5, 5]);
+  expect(groupConsecutiveSets(plan)).toEqual(groups);
+});
+
+it("횟수나 순서가 다른 세트는 별도 묶음으로 유지한다", () => {
+  const plan = [5, 6, 5].map((reps) => ({ reps, weightKg: null }));
+  expect(groupConsecutiveSets(plan)).toEqual(plan.map((set) => ({ ...set, count: 1 })));
+});
 
 // 피라미드/드롭세트(세트별 다른 kg) 기능의 핵심 직렬화·검증 로직.
 describe("set-details (세트별 무게·횟수)", () => {

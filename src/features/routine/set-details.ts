@@ -10,6 +10,26 @@
  */
 export type SetDetail = { weightKg: number | null; reps: number };
 
+/** 운동 순서를 유지하면서 무게와 횟수가 연속으로 같은 세트만 묶는다. */
+export function groupConsecutiveSets(details: SetDetail[]) {
+  const groups: (SetDetail & { count: number })[] = [];
+  for (const detail of details) {
+    const last = groups[groups.length - 1];
+    if (last && last.weightKg === detail.weightKg && last.reps === detail.reps) {
+      last.count++;
+    } else {
+      groups.push({ ...detail, count: 1 });
+    }
+  }
+  return groups;
+}
+
+export function expandSetGroups(groups: (SetDetail & { count: number })[]): SetDetail[] {
+  return groups.flatMap(({ count, weightKg, reps }) =>
+    Array.from({ length: count }, () => ({ weightKg, reps })),
+  );
+}
+
 /** jsonb(unknown) → SetDetail[]. 비어 있거나 형식이 틀리면 null(= 균일 모드). */
 export function parseSetDetails(v: unknown): SetDetail[] | null {
   if (!Array.isArray(v) || v.length === 0) return null;

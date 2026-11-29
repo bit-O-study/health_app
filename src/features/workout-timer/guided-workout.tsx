@@ -130,7 +130,8 @@ import {
   speechForSetStart,
   writeWorkoutVoice,
 } from "@/features/workout-timer/workout-voice";
-import { recordedSetDetails, scrubSteps, setValueAt, type SetValue } from "@/features/workout-timer/set-target";
+import { recordedSetDetails, replaceRemainingSets, scrubSteps, setValueAt, type SetValue } from "@/features/workout-timer/set-target";
+import { RemainingSetsEditor } from "@/features/workout-timer/remaining-sets-editor";
 import { progressSnapshot, withSetDone } from "@/features/workout-timer/set-progress";
 import { recordSetProgressAction } from "@/features/routine/set-progress-actions";
 import { speak, stopSpeaking } from "@/features/workout-timer/speech";
@@ -521,6 +522,11 @@ function WeightAssistRow({
  * 가이드 운동 오버레이. `items` 큐를 처음부터 끝까지 진행하며 한 번에 한 운동을
  * 풀스크린으로 보여준다. 운동 방법 단계는 3초마다 자동 강조 순환.
  */
+function withSessionPlan(item: Extract<GuidedItem, { kind: "main" }>, details: SetDetail[]): GuidedItem {
+  return { ...item, sets: details.length, weightKg: details[0].weightKg, reps: details[0].reps,
+    setDetails: details, subtitle: `오늘 운동 · ${details.length}세트` };
+}
+
 export function GuidedOverlay({
   items,
   onClose,
@@ -611,7 +617,11 @@ export function GuidedOverlay({
    * 그 다음 항목이라 한 칸 더 건너뛰는 버그. 세션 동안은 lazy init useState 의
    * 초기값(고정 배열) 만 사용. items prop 의 변화는 무시.
    */
-  const [sessionItems] = useState(items);
+  const [sessionItems, setSessionItems] = useState(() => items.map(it => {
+    if (it.kind !== "main") return it;
+    const plan = getMainEdit(it.rowId)?.sessionPlan;
+    return plan && plan.exerciseId === it.exerciseId ? withSessionPlan(it, plan.details) : it;
+  }));
   // 개인 신기록(무료, 2026-09-30) — 오늘 전까지 운동별 최고 예상 1RM. 세트를 끝낼 때 넘으면 축하.
   const [bests, setBests] = useState<Record<string, number>>({});
   const [prToast, setPrToast] = useState<string | null>(null);
@@ -1788,6 +1798,24 @@ export function GuidedOverlay({
               <ConditioningSettings item={item} />
             )}
             {/* 세트마다 다른 운동(피라미드·드롭 등) — 세트별 무게×횟수, 지금 세트를 강조. */}
+            {item.kind === "main" && !timed && !working && !resting && initializedRowId === item.rowId && setsDone < effSets && (
+              <RemainingSetsEditor key={item.rowId + ":" + setsDone} completed={setsDone}
+                getRemaining={() => Array.from({ length: effSets - setsDone }, (_, i) => {
+                  const value = valueOfSet(item, setsDone + i);
+                  return { weightKg: value.w, reps: value.reps };
+                })}
+                onApply={(remaining) => {
+                  const stored = storedEdit(item);
+                  const prefix = Array.from({ length: setsDone }, (_, i) => {
+                    const v = valueOfSet(item, i);
+                    return { weightKg: v.w, reps: v.reps };
+                  });
+                  const details = replaceRemainingSets(prefix, setsDone, stored.doneSets ?? [], remaining);
+                  setMainEdit(item.rowId, { ...stored, w: remaining[0].weightKg, reps: remaining[0].reps,
+                    sets: details.length, bySet: {}, sessionPlan: { exerciseId: item.exerciseId, details } });
+                  setSessionItems(rows => rows.map(row => row.rowId === item.rowId ? withSessionPlan(item, details) : row));
+                }} />
+            )}
             {item.kind === "main" && item.setDetails && item.setDetails.length > 0 && !timed ? (
               <ol className="mt-2 flex w-full flex-wrap gap-1.5" data-testid="set-plan" aria-label="세트별 계획">
                 {Array.from({ length: Math.max(effSets, 1) }, (_, i) => {

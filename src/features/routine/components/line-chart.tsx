@@ -25,7 +25,7 @@ export function LineChart({
 
   const W = 320;
   const H = height;
-  const pad = { l: 10, r: 10, t: 14, b: 20 };
+  const pad = { l: 10, r: 10, t: 24, b: 20 }; // 위 24 는 마지막 값 라벨 자리
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const ys = points.map((p) => p.value);
@@ -74,7 +74,7 @@ export function LineChart({
       {/* 마지막 값 라벨 */}
       <text
         x={x(n - 1)}
-        y={Math.max(pad.t + 9, y(last.value) - 7)}
+        y={12}
         textAnchor="end"
         fontSize="11"
         fontWeight="700"

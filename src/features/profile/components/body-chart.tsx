@@ -62,7 +62,7 @@ function MetricChart({ s }: { s: BodySeries }) {
       <div className="relative">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-24 w-full"
+          className="h-24 w-[calc(100%-3.5rem)]" // 오른쪽은 최대·최소 값 자리
           role="img"
           aria-label={`${s.label} 추이`}
         >
@@ -98,7 +98,7 @@ function MetricChart({ s }: { s: BodySeries }) {
       </div>
 
       {/* x축 날짜 — 점 위치에 맞춰 찍는다(양끝은 잘리지 않게 안쪽 정렬). */}
-      <div className="relative mt-0.5 h-3.5">
+      <div className="relative mr-14 mt-0.5 h-3.5">
         {ticks.map((idx, k) => {
           const p = pts[idx];
           const left = (xFor(p.i) / W) * 100;

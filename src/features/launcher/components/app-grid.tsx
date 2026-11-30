@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { visibleApps } from "@/features/launcher/apps";
-import { readHiddenApps } from "@/features/launcher/home-preferences";
+import { moveApp, orderApps, readAppOrder, readHiddenApps } from "@/features/launcher/home-preferences";
 import { AppPickerDialog } from "@/features/launcher/app-picker-dialog";
 import { HomeDockEditor, useDockPlacement } from "@/features/launcher/home-dock-editor";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -41,12 +41,29 @@ export function AppGrid({ userId, enabledFlags = [], initialEditing = false, sta
   }, serverSnapshot);
   const hidden = readHiddenApps(stored);
   const available = visibleApps(enabledFlags);
-  const apps = available.filter(app => !hidden.includes(app.id));
+  const order = readAppOrder(stored);
+  const ordered = orderApps(available, order);
+  const apps = ordered.filter(app => !hidden.includes(app.id));
   // 트레이너 앱도 다른 앱과 같다 — 숨겼을 때만 '앱 추가'에 같은 이름으로 나온다.
   // (예전엔 '트레이너 대시보드'라는 바로가기를 늘 따로 띄워 앱이 두 개처럼 보였다, 2026-10-07 정리.)
-  const removed = available.filter(app => hidden.includes(app.id));
+  const removed = ordered.filter(app => hidden.includes(app.id));
   // 편집 중 내 앱 아이콘을 끌어(또는 눌러 고른 뒤) 아래 하단바 미리보기에 놓는다(2026-10-08).
-  const placement = useDockPlacement(userId, available);
+  function save(nextHidden: string[], nextOrder: string[]) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ hidden: nextHidden, order: nextOrder }));
+      setError(null);
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+      return true;
+    } catch {
+      setError("앱 구성을 저장하지 못했어요. 브라우저 저장 공간 설정을 확인해 주세요.");
+      return false;
+    }
+  }
+
+  // 다른 아이콘 위에 놓으면 순서를 바꾼다. 숨긴 앱의 자리도 같이 기억한다.
+  const placement = useDockPlacement(userId, available, (id, targetId) => {
+    save(hidden, moveApp(ordered.map(app => app.id), id, targetId));
+  });
 
   // 앞의 두 앱은 오늘 상태를 크게 알려 주는 칸, 나머지는 작은 아이콘 줄.
   function big(app: (typeof available)[number], primary: boolean) {
@@ -72,15 +89,7 @@ export function AppGrid({ userId, enabledFlags = [], initialEditing = false, sta
 
   function toggle(id: string, hide: boolean) {
     const next = hide ? [...new Set([...hidden, id])] : hidden.filter(value => value !== id);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ hidden: next }));
-      setError(null);
-      window.dispatchEvent(new Event(CHANGE_EVENT));
-      return true;
-    } catch {
-      setError("앱 구성을 저장하지 못했어요. 브라우저 저장 공간 설정을 확인해 주세요.");
-      return false;
-    }
+    return save(next, order);
   }
 
   function tile(app: (typeof available)[number], adding = false) {
@@ -98,7 +107,8 @@ export function AppGrid({ userId, enabledFlags = [], initialEditing = false, sta
     if (editing && !adding) {
       // 편집 중 — 아이콘은 하단바에 놓기(끌기·누르기), 오른쪽 위 − 는 홈에서 숨기기.
       const picked = placement.selected === app.id;
-      return <li key={app.id} className="relative">
+      const over = placement.drag?.over === app.id;
+      return <li key={app.id} data-home-app={app.id} className={`relative rounded-xl ${over ? "bg-brand/15 ring-2 ring-brand" : ""}`}>
         <button type="button" aria-label={`${app.label} 하단에 놓기`} aria-pressed={picked} className={`${className} select-none cursor-grab active:cursor-grabbing ${picked ? "ring-2 ring-brand" : ""}`} {...placement.handlers(app.id, { holdOnTouch: true })} onClick={event => placement.click(app.id, undefined, event.detail === 0)}>
           <span aria-hidden="true" className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm ${app.tone}`}><Icon size={22} strokeWidth={1.9} /></span>
           <span className="max-w-full truncate px-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">{app.label}</span>
@@ -130,7 +140,7 @@ export function AppGrid({ userId, enabledFlags = [], initialEditing = false, sta
         </li>}
       </ul> : null}
       {!editing && apps.length === 0 ? <p className="py-3 text-center text-sm text-muted">편집을 눌러 홈에 앱을 추가해 보세요.</p> : null}
-      {editing && <p className="sentences text-xs text-muted"><span>아이콘을 아래 하단바로 끌어 놓을 수 있어요.</span><span>− 는 홈에서 숨기기, + 는 다시 추가예요.</span></p>}
+      {editing && <p className="sentences text-xs text-muted"><span>아이콘을 꾹 눌러 끌어 다른 아이콘 위에 놓으면 순서가 바뀌어요.</span><span>앞의 두 앱이 큰 칸이에요.</span><span>아래 하단바로 끌어 놓을 수도 있어요.</span><span>− 는 홈에서 숨기기, + 는 다시 추가예요.</span></p>}
       {editing && addingOpen && <AppPickerDialog onClose={() => setAddingOpen(false)}>
         {removed.length > 0
           ? <ul className="grid grid-cols-4 gap-x-1 gap-y-3">{removed.map(app => tile(app, true))}</ul>

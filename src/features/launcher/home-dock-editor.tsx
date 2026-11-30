@@ -6,14 +6,14 @@ import { visibleApps } from "./apps";
 import { useHomeDock } from "./use-home-dock";
 
 type App = ReturnType<typeof visibleApps>[number];
-type Drag = { id: string; x: number; y: number; target: number | null };
+type Drag = { id: string; x: number; y: number; target: number | null; over: string | null };
 
 /**
  * 하단바 자리 배치 — '내 앱' 아이콘을 끌어 아래 하단바 미리보기에 놓는다(2026-10-08).
  * 예전엔 미리보기 밑에 앱 목록을 한 벌 더 그려 그걸 끌어야 했다 — 내 앱에서 바로 끌게 해 달라는 요청.
  * 끌기(마우스·터치) 말고도 '앱을 누르고 → 자리를 누르기'(키보드 Enter 포함)로 놓을 수 있다.
  */
-export function useDockPlacement(userId: string, apps: readonly App[]) {
+export function useDockPlacement(userId: string, apps: readonly App[], onReorder?: (id: string, targetId: string) => void) {
   const dock = useHomeDock(userId);
   const root = useRef<HTMLElement>(null);
   const pointer = useRef<{ id: string; x: number; y: number; moved: boolean; touchHold: boolean; armed: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
@@ -33,6 +33,11 @@ export function useDockPlacement(userId: string, apps: readonly App[]) {
   function targetAt(x: number, y: number) {
     const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-dock-slot]");
     return target && root.current?.contains(target) ? Number(target.dataset.dockSlot) : null;
+  }
+  /** 끌고 있는 앱 아래에 있는 다른 '내 앱' 아이콘 — 거기 놓으면 순서가 바뀐다. */
+  function appAt(x: number, y: number, self: string) {
+    const id = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-home-app]")?.dataset.homeApp;
+    return id && id !== self ? id : null;
   }
   function place(id: string, target: number) {
     dock.setSlot(target, id);
@@ -59,7 +64,7 @@ export function useDockPlacement(userId: string, apps: readonly App[]) {
         current.armed = true;
         try { target.setPointerCapture(pointerId); } catch { /* 손을 이미 뗐다 */ }
         navigator.vibrate?.(10);
-        setDrag({ id, x: current.x, y: current.y, target: null });
+        setDrag({ id, x: current.x, y: current.y, target: null, over: null });
       }, 350);
     } else {
       target.setPointerCapture(pointerId);
@@ -73,7 +78,7 @@ export function useDockPlacement(userId: string, apps: readonly App[]) {
     if (!current.armed) { if (far) clear(); return; }
     if (!current.moved && !far && !current.touchHold) return;
     current.moved = true;
-    setDrag({ id: current.id, x: event.clientX, y: event.clientY, target: targetAt(event.clientX, event.clientY) });
+    setDrag({ id: current.id, x: event.clientX, y: event.clientY, target: targetAt(event.clientX, event.clientY), over: appAt(event.clientX, event.clientY, current.id) });
   }
   function finish(event: PointerEvent<HTMLButtonElement>) {
     const current = pointer.current;
@@ -82,7 +87,16 @@ export function useDockPlacement(userId: string, apps: readonly App[]) {
     if (!current?.moved) return;
     suppressClick.current = true;
     const target = targetAt(event.clientX, event.clientY);
-    if (target !== null) place(current.id, target);
+    if (target !== null) {
+      place(current.id, target);
+      return;
+    }
+    const over = appAt(event.clientX, event.clientY, current.id);
+    if (over && onReorder) {
+      onReorder(current.id, over);
+      setSelected(null);
+      setNotice(`${apps.find(app => app.id === current.id)?.label} 앱 순서를 바꿨어요.`);
+    }
   }
   /** 앱(또는 자리에 있는 앱)을 눌렀을 때 — 고른 앱이 있고 자리를 눌렀으면 놓고, 아니면 고른다. */
   function click(id: string | null, slot?: number, keyboard = false) {

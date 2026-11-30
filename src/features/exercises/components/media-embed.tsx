@@ -144,7 +144,7 @@ export function MediaEmbed({
   //   폰에서 높이가 화면을 넘겨 "한눈에" 안 들어온다. 화면의 절반 이하로 상한을 두고
   //   object-contain 으로 (검은 배경 위에) 담는다. 가로 영상은 상한에 안 걸려 그대로.
   const MEDIA_CAP = "max-h-[46vh] sm:max-h-[24rem]";
-  const maxHeight = compact ? "min(23dvh, 12rem)" : "min(46dvh, 24rem)";
+  const maxHeight = compact ? "min(18dvh, 9.5rem)" : "min(46dvh, 24rem)";
 
   // iframe 플레이어 준비 타이밍이 불확실 → 로드 후 여러 번 음소거해제+배속 전송.
   function onIframeLoad() {

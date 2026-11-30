@@ -1729,9 +1729,9 @@ export function GuidedOverlay({
             {showIntro && item.kind === "main" && item.intro ? (
               <IntroCard steps={item.intro} onReady={() => markIntroSeen(item.exerciseId)} />
             ) : null}
-            {/* 이름 줄 — 왼쪽: 종류·슈퍼세트 + 이름, 오른쪽: 메모·AI 자세 */}
-            <div className="mt-4 flex w-full min-w-0 flex-col gap-3">
-              <div className="min-w-0 w-full">
+            {/* 이름 줄 — 왼쪽: 종류·슈퍼세트 + 이름, 오른쪽: 지금 세트 */}
+            <div className="mt-2 flex w-full min-w-0 items-end justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <KindBadge kind={item.kind} />
                   {/* 슈퍼세트 표시 — 지금 묶음의 몇 번째인지. 이게 없으면 "왜 휴식이 안 오지" 가 된다. */}
@@ -1750,57 +1750,14 @@ export function GuidedOverlay({
                 <h2 className="mt-1.5 break-words text-xl font-semibold tracking-tight text-zinc-50">
                   {item.name}
                 </h2>
-                {/* 지금 몇 세트째 — 운동 중 가장 자주 보는 값이라 이름 바로 아래 크게(20px).
-                    예전엔 하단 구석 14px 알약이었고, 더 큰 '세트 3' 타일을 지금 세트로 잘못 읽었다. */}
-                {mainSets > 0 ? (
-                  <p data-testid="current-set" className="mt-1 text-xl font-semibold tabular-nums text-brand">
-                    {setProgressLabel(setsDone, mainSets)}
-                  </p>
-                ) : null}
               </div>
-              <div className="flex w-full flex-wrap items-center gap-1.5 pt-0.5 [&>button]:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMemoOpen(true)}
-                  className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
-                >
-                  <StickyNote aria-hidden="true" size={13} />
-                  {currentMemo(item) ? "메모 수정" : "메모"}
-                </button>
-                {item.kind === "main" ? (
-                  <button
-                    type="button"
-                    onClick={viewHistory}
-                    data-testid="workout-history-open"
-                    className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
-                  >
-                    <History aria-hidden="true" size={13} />
-                    지난 기록
-                  </button>
-                ) : null}
-                {postureEnabled && item.kind === "main" ? (
-                  <button
-                    type="button"
-                    onClick={() => setPostureOpen(true)}
-                    className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
-                  >
-                    <ScanLine aria-hidden="true" size={13} />
-                    AI 자세
-                  </button>
-                ) : null}
-                {/* 센 횟수는 횟수 칸에 넣는다 — 칸이 없는 '고정 켬'에선 넣을 곳이 없어 숨긴다. */}
-                {editable && item.kind === "main" && !timed && repKindFor(item.exerciseId) ? (
-                  <button
-                    type="button"
-                    data-testid="rep-camera-open"
-                    onClick={() => setRepCamOpen(true)}
-                    className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
-                  >
-                    <Camera aria-hidden="true" size={13} />
-                    카메라로 세기
-                  </button>
-                ) : null}
-              </div>
+              {/* 지금 몇 세트째 — 운동 중 가장 자주 보는 값이라 이름 옆에 크게(20px).
+                  예전엔 하단 구석 14px 알약이었고, 더 큰 '세트 3' 타일을 지금 세트로 잘못 읽었다. */}
+              {mainSets > 0 ? (
+                <p data-testid="current-set" className="shrink-0 text-xl font-semibold tabular-nums text-brand">
+                  {setProgressLabel(setsDone, mainSets)}
+                </p>
+              ) : null}
             </div>
             {/* 무게/횟수 표기: 고정 끔(스크러버)이면 숨김. 워밍업·마무리는 고정 켬이면
                 설정값 칩, 고정 끔이면 아래 스크러버에서 설정(칩 숨김). 본운동(고정 켬)은 subtitle. */}
@@ -1810,24 +1767,6 @@ export function GuidedOverlay({
               <ConditioningSettings item={item} />
             )}
             {/* 세트마다 다른 운동(피라미드·드롭 등) — 세트별 무게×횟수, 지금 세트를 강조. */}
-            {item.kind === "main" && !timed && !working && !resting && initializedRowId === item.rowId && setsDone < effSets && (
-              <RemainingSetsEditor key={item.rowId + ":" + setsDone} completed={setsDone}
-                getRemaining={() => Array.from({ length: effSets - setsDone }, (_, i) => {
-                  const value = valueOfSet(item, setsDone + i);
-                  return { weightKg: value.w, reps: value.reps };
-                })}
-                onApply={(remaining) => {
-                  const stored = storedEdit(item);
-                  const prefix = Array.from({ length: setsDone }, (_, i) => {
-                    const v = valueOfSet(item, i);
-                    return { weightKg: v.w, reps: v.reps };
-                  });
-                  const details = replaceRemainingSets(prefix, setsDone, stored.doneSets ?? [], remaining);
-                  setMainEdit(item.rowId, { ...stored, w: remaining[0].weightKg, reps: remaining[0].reps,
-                    sets: details.length, bySet: {}, sessionPlan: { exerciseId: item.exerciseId, details } });
-                  setSessionItems(rows => rows.map(row => row.rowId === item.rowId ? withSessionPlan(item, details) : row));
-                }} />
-            )}
             {item.kind === "main" && item.setDetails && item.setDetails.length > 0 && !timed ? (
               <ol className="mt-2 flex w-full flex-wrap gap-1.5" data-testid="set-plan" aria-label="세트별 계획">
                 {Array.from({ length: Math.max(effSets, 1) }, (_, i) => {
@@ -1912,7 +1851,7 @@ export function GuidedOverlay({
 
             {/* 무게·횟수·세트 스크러버 (고정 끔, 본운동) — 좌우로 밀거나 ±, 탭하면 직접 입력. */}
             {editable ? (
-              <div className="mt-4 w-full">
+              <div className="mt-3 w-full">
                 <div className="grid grid-cols-3 gap-2">
                   <NumberScrubber
                     label="무게"
@@ -1947,6 +1886,69 @@ export function GuidedOverlay({
                 </div>
               </div>
             ) : null}
+
+            {/* 메모·지난 기록·남은 세트 편집 — 무게·횟수가 한 화면에 보이도록 그 아래에 둔다. */}
+            <div className="flex w-full flex-wrap items-center gap-1.5 pt-3 [&>button]:shrink-0">
+              <button
+                type="button"
+                onClick={() => setMemoOpen(true)}
+                className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
+              >
+                <StickyNote aria-hidden="true" size={13} />
+                {currentMemo(item) ? "메모 수정" : "메모"}
+              </button>
+              {item.kind === "main" ? (
+                <button
+                  type="button"
+                  onClick={viewHistory}
+                  data-testid="workout-history-open"
+                  className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
+                >
+                  <History aria-hidden="true" size={13} />
+                  지난 기록
+                </button>
+              ) : null}
+              {postureEnabled && item.kind === "main" ? (
+                <button
+                  type="button"
+                  onClick={() => setPostureOpen(true)}
+                  className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
+                >
+                  <ScanLine aria-hidden="true" size={13} />
+                  AI 자세
+                </button>
+              ) : null}
+              {/* 센 횟수는 횟수 칸에 넣는다 — 칸이 없는 '고정 켬'에선 넣을 곳이 없어 숨긴다. */}
+              {editable && item.kind === "main" && !timed && repKindFor(item.exerciseId) ? (
+                <button
+                  type="button"
+                  data-testid="rep-camera-open"
+                  onClick={() => setRepCamOpen(true)}
+                  className="inline-flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
+                >
+                  <Camera aria-hidden="true" size={13} />
+                  카메라로 세기
+                </button>
+              ) : null}
+            </div>
+            {item.kind === "main" && !timed && !working && !resting && initializedRowId === item.rowId && setsDone < effSets && (
+              <RemainingSetsEditor key={item.rowId + ":" + setsDone} completed={setsDone}
+                getRemaining={() => Array.from({ length: effSets - setsDone }, (_, i) => {
+                  const value = valueOfSet(item, setsDone + i);
+                  return { weightKg: value.w, reps: value.reps };
+                })}
+                onApply={(remaining) => {
+                  const stored = storedEdit(item);
+                  const prefix = Array.from({ length: setsDone }, (_, i) => {
+                    const v = valueOfSet(item, i);
+                    return { weightKg: v.w, reps: v.reps };
+                  });
+                  const details = replaceRemainingSets(prefix, setsDone, stored.doneSets ?? [], remaining);
+                  setMainEdit(item.rowId, { ...stored, w: remaining[0].weightKg, reps: remaining[0].reps,
+                    sets: details.length, bySet: {}, sessionPlan: { exerciseId: item.exerciseId, details } });
+                  setSessionItems(rows => rows.map(row => row.rowId === item.rowId ? withSessionPlan(item, details) : row));
+                }} />
+            )}
 
             {/* 무게 보조 줄 — 바벨·원판·기구는 2.5kg 미세 조정, 덤벨 2개는 양손 합계의 한 손 무게. */}
             {item.kind === "main" && !timed ? (

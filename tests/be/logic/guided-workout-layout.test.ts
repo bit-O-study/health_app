@@ -120,8 +120,8 @@ describe("운동모드 공통 규칙", () => {
     expect(src).toContain("{resting ? null : (");
   });
 
-  it("지금 세트는 이름 아래 크게(current-set, 20px) 하나뿐", () => {
-    expect(src).toContain('data-testid="current-set" className="mt-1 text-xl');
+  it("지금 세트는 이름 옆에 크게(current-set, 20px) 하나뿐", () => {
+    expect(src).toContain('data-testid="current-set" className="shrink-0 text-xl');
     expect(src.match(/setProgressLabel\(setsDone, mainSets\)/g)).toHaveLength(1);
     expect(src).toContain('label="총 세트"');
   });

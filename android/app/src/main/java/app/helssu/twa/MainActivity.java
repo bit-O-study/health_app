@@ -120,6 +120,12 @@ public class MainActivity extends BridgeActivity {
             startDownload(url, userAgent, disposition, mimeType));
 
         webView.setWebChromeClient(new BridgeWebChromeClient(this.getBridge()) {
+            // 영상 첫 화면이 준비되기 전에 WebView 가 그리는 큰 재생 아이콘을 없앤다(투명 1px).
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {

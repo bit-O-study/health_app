@@ -99,6 +99,9 @@ import {
 } from "@/features/routine/timed-exercises";
 import { SlideToConfirm } from "@/features/workout-timer/slide-to-confirm";
 import { MediaEmbed } from "@/features/exercises/components/media-embed";
+import { useIsDark } from "@/features/theme/use-is-dark";
+import { nextVideoUrl, RUNNING_MEDIA } from "@/features/workout-timer/next-video";
+import { NextVideoPreload } from "@/features/workout-timer/next-video-preload";
 import type { MediaKind } from "@/features/exercises/exercise-media";
 import { OverloadHint } from "@/features/routine/components/overload-hint";
 import type { OverloadAdvice } from "@/features/routine/overload-advice";
@@ -718,6 +721,10 @@ export function GuidedOverlay({
   const progress = activeProgress(rowIds, processed, index);
   // '마지막'은 배열 끝이 아니라 "앞에 남은 활성(미처리) 항목이 없을 때".
   const isLast = rowIds.filter((id) => !processed.has(id)).length === 1;
+  // 다음 차례 영상은 미리 받아 둔다.
+  const isDark = useIsDark();
+  const upcomingIndex = adjacentActiveIndex(rowIds, processed, index, 1);
+  const preloadSrc = nextVideoUrl(upcomingIndex === null ? undefined : sessionItems[upcomingIndex], isDark);
 
   // 현재 위치(항목 rowId)를 그날 저장 — '운동법 보기'로 나갔다 오거나 앱 리로드 후에도
   // 이 운동에서 이어보게(위 index 초기화가 복원). 정상 종료 시 clearActiveRow 로 지운다.
@@ -1692,6 +1699,7 @@ export function GuidedOverlay({
           <div className="w-full max-w-lg sm:px-3">
           <div className="relative w-full [&_.border]:border-0 [&_.rounded-2xl]:rounded-none sm:[&_.rounded-2xl]:rounded-2xl">
             {/* 자극 부위·좌우 화살표는 영상·사진 위에만 얹는다 — 아래 한 줄 자막을 가리지 않게. */}
+            <NextVideoPreload src={preloadSrc} />
             <ItemVisual
               item={item}
               hideCaption={showIntro}
@@ -2714,11 +2722,7 @@ function ItemVisual({
   if (item.itemId === "running") {
     return (
       <VideoWithCaption
-        media={{
-          url: "/exercise-guides/ai-v3/running.mp4?v=20261110",
-          darkUrl: "/exercise-guides/ai-v3/running-dark.mp4?v=20261110",
-          kind: "video",
-        }}
+        media={RUNNING_MEDIA}
         steps={hideCaption ? [] : item.method}
         overlay={overlay}
       />

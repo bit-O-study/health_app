@@ -67,10 +67,8 @@ test.describe("세트 방식 채우기", () => {
 
     // 새로고침해도 남는다.
     await page.goto("/plan", { waitUntil: "networkidle" });
-    const persisted = await page
-      .locator('input[aria-label$="세트 무게(kg)"]')
-      .evaluateAll((els) => (els as HTMLInputElement[]).map((e) => Number(e.value)));
-    expect(persisted[0]).toBe(100);
+    const persisted = row.getByRole("spinbutton", { name: /^(1세트|1묶음) 무게\(kg\)$/ });
+    await expect(persisted).toHaveValue("100");
   });
 
   test("무게가 없으면 무게를 조절하는 방식은 못 고른다", async ({ page }) => {

@@ -43,6 +43,10 @@ E2E_REAL_EMAIL=<실계정 이메일>
 E2E_REAL_PW=<실계정 비밀번호>
 ```
 
+로컬 Supabase를 쓸 때는 위의 풀러 설정 대신 `SUPA_DB_URL`에 테스트 DB의 PostgreSQL 연결 문자열을 지정한다. SSL을 쓰지 않는 로컬 DB는 `SUPA_DB_SSL=false`로 설정한다. 스키마 검사, E2E 데이터 준비, 실행 후 계정 정리가 같은 연결 설정을 읽는다. 로그인 E2E의 앱 URL·공개 키·테스트용 관리자 키도 같은 Supabase 프로젝트의 값을 사용한다.
+
+전체 E2E의 관리자 시나리오는 별도 BOadmin 앱이 필요하다. 헬쑤 앱과 BOadmin 앱을 같은 호스트의 서로 다른 포트로 띄우고 `E2E_BASE_URL`과 `E2E_ADMIN_URL`을 지정한다. 두 앱 모두 같은 테스트 Supabase에 연결한다. BOadmin 기본 주소는 `http://127.0.0.1:3120`이다.
+
 Without it, the schema-sync test **skips** and E2E cleanup is a **no-op** (tests
 still run; throwaway accounts just aren't deleted). `real-account-login.spec.ts`
 는 `E2E_REAL_*` 가 없으면 스킵된다(소스에 비밀번호를 두지 않기 위함).

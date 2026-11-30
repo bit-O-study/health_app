@@ -2615,9 +2615,6 @@ $$;
 alter table public.groups enable row level security;
 alter table public.group_members enable row level security;
 
-drop policy if exists "members read groups" on public.groups;
-create policy "members read groups" on public.groups for select
-  using (public.is_group_member(id) or owner_id = auth.uid() or public.is_post_moderator());
 drop policy if exists "owner creates group" on public.groups;
 create policy "owner creates group" on public.groups for insert
   with check (owner_id = auth.uid());
@@ -3494,6 +3491,10 @@ create or replace function public.is_post_moderator() returns boolean
   );
 $$;
 
+drop policy if exists "members read groups" on public.groups;
+create policy "members read groups" on public.groups for select
+  using (public.is_group_member(id) or owner_id = auth.uid() or public.is_post_moderator());
+
 create table if not exists public.community_posts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -4334,7 +4335,12 @@ grant execute on function public.add_water_ml(date, int) to authenticated;
 
 -- `rls_auto_enable` 은 **유지보수용**이다 — 로그인 사용자도 부를 이유가 없다.
 -- 소유자(service_role)만 남긴다.
-revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
 notify pgrst, 'reload schema';
 
 -- ─── 처방 패치 검증(한 곳) ──────────────────────────────────────────────────
@@ -4919,7 +4925,7 @@ end $$;
 -- 트레이너 대시보드 주별·월별 변화(2026-10-07) — 담당 회원 전체의 최근 190일 일별 값.
 -- 권한은 pt_member_report 와 같다: 활성 이용권 + 내 활성 연결 + 회원이 공유한 칸만(아니면 null).
 create or replace function public.pt_trainer_trends() returns jsonb
-language plpgsql stable security definer set search_path=public as $
+language plpgsql stable security definer set search_path=public as $$
 declare since date := (now() at time zone 'Asia/Seoul')::date - 190;
 begin
  if auth.uid() is null or not public.pt_has_pass() then return '[]'::jsonb; end if;
@@ -4938,7 +4944,7 @@ begin
               where user_id = l.member_id and weight_kg is not null
                 and created_at >= (since::timestamp at time zone 'Asia/Seoul') group by 1) x) else null end
  ) order by l.created_at) from pt_links l where l.trainer_id = auth.uid() and l.active), '[]'::jsonb);
-end $;
+end $$;
 revoke execute on function public.pt_trainer_trends() from public, anon;
 grant execute on function public.pt_trainer_trends() to authenticated;
 

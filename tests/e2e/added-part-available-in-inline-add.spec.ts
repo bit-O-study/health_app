@@ -79,7 +79,7 @@ test("부위 추가만 하고 안 담아도 그 부위로 운동을 추가할 �
 
   // 이두 운동으로 목록이 좁혀졌는지(삼두 전용 운동이 없어야).
   const exerciseNames = await page
-    .getByLabel("운동")
+    .getByLabel("운동", { exact: true })
     .first()
     .locator("option")
     .allInnerTexts()

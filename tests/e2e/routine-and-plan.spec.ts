@@ -81,9 +81,9 @@ test.describe("routine + plan registration", () => {
 
     // 새로고침해도 남아 있어야 한다(쓰기만 되고 읽기가 빠진 경우를 잡는다).
     await page.goto("/plan", { waitUntil: "networkidle" });
-    const persisted = await page
-      .locator('input[aria-label$="세트 무게(kg)"]')
-      .evaluateAll((els) => (els as HTMLInputElement[]).map((e) => e.value));
-    expect(persisted.slice(0, 3)).toEqual(want);
+    const persisted = row.getByRole("spinbutton", { name: /^\d+(세트|묶음) 무게\(kg\)$/ });
+    for (const [index, value] of want.entries()) {
+      await expect(persisted.nth(index)).toHaveValue(value);
+    }
   });
 });

@@ -91,3 +91,36 @@ test("피라미드는 세트마다 무게·횟수가 바뀌어 보이고, 한 �
       { weightKg: 80, reps: 8 },
     ]);
 });
+
+test("남은 세트 묶음을 바꾸고 완료하면 실제 세트만 기록하고 원래 루틴을 보존한다", async ({ page }) => {
+  test.skip(!hasDb, "needs a test database");
+  const email = await signUpAndOnboard(page);
+  await seedPyramidSquat(email);
+  await page.goto("/routine");
+  await page.getByRole("button", { name: "운동 시작" }).click();
+  await page.getByRole("button", { name: "세트 완료", exact: true }).click();
+  await page.getByRole("button", { name: /휴식 끝내기/ }).click();
+  await page.getByRole("button", { name: "남은 세트 편집" }).click();
+  const sheet = page.getByRole("dialog", { name: "남은 세트 편집" });
+  await sheet.getByLabel("1묶음 무게(kg)").fill("85");
+  await sheet.getByLabel("1묶음 횟수").fill("5");
+  await sheet.getByLabel("1묶음 세트 수").fill("4");
+  await sheet.getByLabel("2묶음 무게(kg)").fill("90");
+  await sheet.getByLabel("2묶음 횟수").fill("5");
+  await sheet.getByRole("button", { name: "남은 5세트 적용" }).click();
+  await expect(page.getByTestId("set-plan").locator("li")).toHaveCount(6);
+  for (let i = 0; i < 4; i++) {
+    await expect(page.getByTestId("set-plan-now")).toHaveText("85kg × 5회");
+    await page.getByRole("button", { name: "세트 완료", exact: true }).click();
+    await page.getByRole("button", { name: /휴식 끝내기/ }).click();
+  }
+  await expect(page.getByTestId("set-plan-now")).toHaveText("90kg × 5회");
+  await page.getByRole("button", { name: "마지막 세트 완료", exact: true }).click();
+  await expect.poll(async () => (await dbQuery<{ set_details: unknown }>(
+    `select set_details from public.exercise_completions where user_id=${uid} and exercise_id='squat' and status='done'`, [email],
+  ))[0]?.set_details).toEqual([PYRAMID[0], ...Array(4).fill({ weightKg: 85, reps: 5 }), { weightKg: 90, reps: 5 }]);
+  const routine = await dbQuery<{ set_details: unknown }>(
+    `select set_details from public.routine_exercises where user_id=${uid} and exercise_id='squat'`, [email],
+  );
+  expect(routine[0]?.set_details).toEqual(PYRAMID);
+});

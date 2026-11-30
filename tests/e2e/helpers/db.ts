@@ -1,26 +1,7 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { testDbConfig, testEnv } from "../../test-db-config";
 
-// E2E 전용 DB 헬퍼. import.meta 미사용(Playwright 로더 호환) — cwd 는 repo 루트.
-function loadEnv(): Record<string, string> {
-  try {
-    const txt = readFileSync(resolve(process.cwd(), ".env.test.local"), "utf8");
-    const out: Record<string, string> = {};
-    for (const line of txt.split(/\r?\n/)) {
-      if (line.trim().startsWith("#")) continue;
-      const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
-      if (m) out[m[1]] = m[2];
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-const env = { ...loadEnv(), ...process.env };
-export const hasDb = Boolean(
-  env.SUPA_DB_URL || (env.SUPA_DB_REF && env.SUPA_DB_HOST && env.SUPA_DB_PW),
-);
+const env = testEnv();
+export const hasDb = !!testDbConfig(env);
 
 /**
  * 실계정 스모크 테스트용 자격증명 — .env.test.local 의 E2E_REAL_EMAIL/E2E_REAL_PW.
@@ -31,29 +12,11 @@ export const realAccount =
     ? { email: env.E2E_REAL_EMAIL, pw: env.E2E_REAL_PW }
     : null;
 
-function dbConfig(applicationName?: string) {
-  return env.SUPA_DB_URL
-      ? {
-          connectionString: env.SUPA_DB_URL,
-          ssl: env.SUPA_DB_SSL === "false" ? false : { rejectUnauthorized: false },
-          connectionTimeoutMillis: 10_000,
-          application_name: applicationName,
-        }
-      : {
-          host: env.SUPA_DB_HOST,
-          port: Number(env.SUPA_DB_PORT ?? 5432),
-          user: `postgres.${env.SUPA_DB_REF}`,
-          password: env.SUPA_DB_PW,
-          database: "postgres",
-          ssl: { rejectUnauthorized: false },
-          connectionTimeoutMillis: 10_000,
-          application_name: applicationName,
-        };
-}
-
 export async function openDbClient(applicationName?: string) {
   const { default: pg } = await import("pg");
-  const client = new pg.Client(dbConfig(applicationName));
+  const config = testDbConfig(env, applicationName);
+  if (!config) throw new Error("Missing test DB connection settings");
+  const client = new pg.Client(config);
   await client.connect();
   if (applicationName) {
     await client.query("select set_config('application_name', $1, false)", [
@@ -92,8 +55,10 @@ export async function openAuthenticatedDbClient(
 let queryPool: Promise<import("pg").Pool> | undefined;
 function getQueryPool() {
   return queryPool ??= import("pg").then(({ default: pg }) => {
+    const config = testDbConfig(env);
+    if (!config) throw new Error("Missing test DB connection settings");
     const pool = new pg.Pool({
-      ...dbConfig(), max: 1, idleTimeoutMillis: 30_000, allowExitOnIdle: true,
+      ...config, max: 1, idleTimeoutMillis: 30_000, allowExitOnIdle: true,
     });
     // pg removes a lost idle client; report it without crashing the worker.
     pool.on("error", () => console.warn("[e2e-db] idle connection lost"));

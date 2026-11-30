@@ -1,25 +1,8 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { testDbConfig, testEnv } from "../test-db-config";
 import { runEmailPrefix } from "./helpers/run-scope";
 
 // Deletes only this invocation's accounts; app data cascades from auth.users.
 // No-op when run ownership or .env.test.local credentials are absent.
-
-function loadEnv(): Record<string, string> {
-  try {
-    // playwright runs with cwd = project root
-    const txt = readFileSync(resolve(process.cwd(), ".env.test.local"), "utf8");
-    const out: Record<string, string> = {};
-    for (const line of txt.split(/\r?\n/)) {
-      if (line.trim().startsWith("#")) continue;
-      const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
-      if (m) out[m[1]] = m[2];
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
 
 export default async function globalTeardown() {
   const prefix = runEmailPrefix();
@@ -27,17 +10,13 @@ export default async function globalTeardown() {
     console.warn("[teardown] missing/invalid E2E_RUN_ID — skipping cleanup");
     return;
   }
-  const env = { ...loadEnv(), ...process.env };
-  const ref = env.SUPA_DB_REF, host = env.SUPA_DB_HOST, password = env.SUPA_DB_PW;
-  if (!ref || !host || !password) {
+  const config = testDbConfig(testEnv());
+  if (!config) {
     console.warn("[teardown] no DB creds (.env.test.local) — skipping cleanup");
     return;
   }
   const { default: pg } = await import("pg");
-  const client = new pg.Client({
-    host, port: Number(env.SUPA_DB_PORT ?? 5432), user: `postgres.${ref}`,
-    password, database: "postgres", ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 10_000,
-  });
+  const client = new pg.Client(config);
   try {
     await client.connect();
     // Literal prefix matching: SQL LIKE would interpret underscores as wildcards.

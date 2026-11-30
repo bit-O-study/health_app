@@ -36,6 +36,14 @@ afterEach(() => {
 });
 
 describe("E2E account ownership", () => {
+  it("cleans up the same URL-configured DB used by E2E setup", async () => {
+    vi.stubEnv("SUPA_DB_REF", "");
+    vi.stubEnv("SUPA_DB_URL", "postgres://postgres@localhost:54322/postgres");
+    vi.stubEnv("E2E_RUN_ID", runA);
+    await globalTeardown();
+    expect(db.connect).toHaveBeenCalledOnce();
+    expect(db.end).toHaveBeenCalledOnce();
+  });
   it("replaces inherited run IDs on every invocation", () => {
     vi.stubEnv("E2E_RUN_ID", runA);
     globalSetup();

@@ -57,13 +57,11 @@ test("부위 추가한 부위만 새 운동의 부위 선택지에 나온다", a
   await page.getByRole("button", { name: "어깨 전체", exact: true }).click();
   await page.getByRole("button", { name: "오늘만 부위 추가" }).click();
   await expect(page).toHaveURL(/\/plan\/today.*add=1/, { timeout: 30_000 });
-  await page.waitForTimeout(1500);
-
   // 새 운동 한 줄 추가 → **새 행**은 추가한 부위(어깨)로만 담긴다.
-  const rowsBefore = await page.getByLabel("운동").count();
+  const exerciseFields = page.getByLabel("운동", { exact: true });
+  await expect(exerciseFields).toHaveCount(1);
   await page.getByRole("button", { name: "운동 추가" }).first().click();
-  await page.waitForTimeout(500);
-  expect(await page.getByLabel("운동").count()).toBe(rowsBefore + 1);
+  await expect(exerciseFields).toHaveCount(2);
 
   // 새 행의 부위 표시에 '등'이 있으면 안 된다(추가하지 않은 부위).
   const newRow = page.locator("li, div").filter({ hasText: "어깨" }).last();

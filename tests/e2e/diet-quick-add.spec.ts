@@ -47,7 +47,7 @@ test("자주 먹는 음식은 칩 한 번으로 담긴다", async ({ page }) => 
   await expect(quick).toBeVisible({ timeout: 8000 });
 
   // 담을 끼니를 아침으로 — 시계가 고른 기본값이 무엇이든 여기선 아침을 본다.
-  await quick.getByTestId("quick-meal").filter({ hasText: "아침" }).click();
+  await page.getByRole("button", { name: "아침 고르기" }).click();
 
   const chip = quick.getByTestId("quick-food").filter({ hasText: "테스트토스트" });
   await expect(chip).toBeVisible();
@@ -79,7 +79,7 @@ test("어제 먹은 끼니를 통째로 그대로 담는다", async ({ page }) =
   await page.goto("/diet", { waitUntil: "networkidle" });
   const quick = page.getByTestId("quick-add");
   await expect(quick).toBeVisible({ timeout: 8000 });
-  await quick.getByTestId("quick-meal").filter({ hasText: "아침" }).click();
+  await page.getByRole("button", { name: "아침 고르기" }).click();
 
   const copy = quick.getByTestId("quick-copy");
   await expect(copy).toContainText("어제 아침 그대로 담기");

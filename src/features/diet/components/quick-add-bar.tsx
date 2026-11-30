@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Plus, Star } from "lucide-react";
+import { Check, Copy, Plus } from "lucide-react";
 
-import { MEALS, MEAL_LABEL, type Meal } from "@/features/diet/meal";
+import { MEAL_LABEL, type Meal } from "@/features/diet/meal";
 import type { FoodInput } from "@/features/diet/diet-actions";
 import {
   copyMealLabel,
   copyMealSummary,
   lastMealOf,
-  mealByHour,
   nowSeoulHHMM,
   quickFoodInput,
   rankQuickFoods,
@@ -23,16 +22,17 @@ import {
  * `추가 → 검색 → 입력 → 고르기 → 양 → 담기` 6단계로 넣게 했으니까.
  * 여기서는 **칩 한 번**이면 끝이고, 어제 먹은 끼니는 통째로 복사한다.
  *
- * 끼니는 시계를 보고 기본값을 고른다(아침에 열면 '아침'). 틀리면 위 칩에서 바꾼다 —
- * 물어보지 않고 고쳐 쓸 수 있게 하는 쪽이, 매번 고르게 하는 것보다 빠르다.
+ * 어느 끼니에 담을지는 식판이 정해 준다(시계를 따르고, 칸을 누르면 바뀐다, 2026-11-30).
  */
 export function QuickAddBar({
+  meal,
   recent,
   today,
   date,
   onAdd,
   onCopy,
 }: {
+  meal: Meal;
   recent: RecentFood[];
   today: string;
   /** 지금 보고 있는 날짜 — 오늘이 아니면 시간은 안 붙인다(그날 몇 시였는지 모른다). */
@@ -41,11 +41,6 @@ export function QuickAddBar({
   onCopy: (meal: Meal, fromYmd: string) => void;
 }) {
   const isToday = date === today;
-  // 기본 끼니는 **첫 렌더에 한 번만** 고른다. 매 렌더마다 시계를 보면 사용자가 고른
-  // 끼니가 자정이나 리렌더 때 조용히 바뀐다.
-  const [meal, setMeal] = useState<Meal>(() =>
-    isToday ? mealByHour(nowSeoulHHMM()) : "breakfast",
-  );
   const [added, setAdded] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -65,39 +60,13 @@ export function QuickAddBar({
   }
 
   return (
-    <section aria-label="빠른 기록" data-testid="quick-add" className="app-card px-3 py-3">
-      <div className="flex items-center gap-1.5">
-        <Star aria-hidden="true" size={14} className="text-brand" />
-        <h2 className="text-sm font-semibold">빠른 기록</h2>
-        <span className="text-xs text-muted">검색 없이 한 번에</span>
-      </div>
-
-      {/* 어느 끼니에 담을지 — 시계가 고른 기본값이 이미 눌려 있다. */}
-      <div role="group" aria-label="담을 끼니" className="mt-2 flex gap-1">
-        {MEALS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={meal === m}
-            data-testid="quick-meal"
-            onClick={() => setMeal(m)}
-            className={`app-press relative h-8 after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] flex-1 rounded-full text-xs font-semibold transition ${
-              meal === m
-                ? "bg-brand text-white dark:text-zinc-950"
-                : "bg-zinc-100 text-zinc-500 dark:bg-white/[0.08] dark:text-zinc-300"
-            }`}
-          >
-            {MEAL_LABEL[m]}
-          </button>
-        ))}
-      </div>
-
+    <section aria-label="빠른 기록" data-testid="quick-add">
       {foods.length === 0 ? (
         <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
           며칠 기록하면 자주 먹는 음식이 여기 모여요 — 그다음부터는 한 번에 담을 수 있어요.
         </p>
       ) : (
-        <ul className="mt-2.5 flex flex-wrap gap-1.5">
+        <ul className="-mx-3.5 mt-1 flex gap-1.5 overflow-x-auto px-3.5 pb-1 [&>li]:shrink-0">
           {foods.map((f) => {
             const done = added === f.key;
             return (
@@ -112,7 +81,7 @@ export function QuickAddBar({
                     )
                   }
                   aria-label={`${f.name} ${MEAL_LABEL[meal]}에 담기`}
-                  className={`app-press inline-flex h-9 max-w-[16rem] items-center gap-1 rounded-full px-3 text-xs font-semibold transition ${
+                  className={`app-press inline-flex h-11 max-w-[16rem] items-center gap-1 rounded-2xl px-3.5 text-xs font-semibold transition ${
                     done
                       ? "bg-brand text-white dark:text-zinc-950"
                       : "bg-zinc-100 text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-200"
@@ -139,7 +108,7 @@ export function QuickAddBar({
           type="button"
           data-testid="quick-copy"
           onClick={() => onCopy(meal, source.date)}
-          className="app-press mt-2.5 flex w-full items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-left dark:border-zinc-600"
+          className="app-press mt-2 flex w-full items-center gap-2 rounded-2xl border border-dashed border-zinc-300 px-3 py-2 text-left dark:border-zinc-600"
         >
           <Copy aria-hidden="true" size={14} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1">

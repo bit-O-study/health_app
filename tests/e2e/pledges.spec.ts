@@ -180,6 +180,7 @@ test("식단 — 끼니 '안 먹었어요' 체크가 저장된다", async ({ pag
   test.skip(!hasDb, "needs .env.test.local DB creds");
   const email = await signUpAndOnboard(page);
   await page.goto("/diet", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "아침 고르기" }).click();
   await page.getByTestId("meal-skip-breakfast").click();
   await expect(page.getByTestId("meal-skip-breakfast")).toHaveAttribute("aria-pressed", "true");
   await expect

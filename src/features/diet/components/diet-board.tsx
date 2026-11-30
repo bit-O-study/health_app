@@ -2,13 +2,8 @@
 
 import { useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useBackClose } from "@/lib/platform/use-back-close";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Sunrise,
-  Sun,
-  Moon,
-  Apple,
   Calendar,
   Camera,
   ChevronLeft,
@@ -24,6 +19,10 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
+import { CalorieLine, DateStrip, MealTray } from "@/features/diet/components/diet-tray";
+import { MEAL_ART } from "@/features/diet/components/meal-art";
+import { currentMeal } from "@/features/diet/meal-slot";
+import { mealByHour } from "@/features/diet/quick-add";
 import { toggleMealSkipAction } from "@/features/commitments/pledge-actions";
 import { addDaysYmd, ymdDisplay } from "@/features/routine/data";
 import {
@@ -85,12 +84,7 @@ function keyOf(l: FoodLog): string {
   return l.rowKey ?? l.id;
 }
 
-const MEAL_ICON: Record<Meal, ReactNode> = {
-  breakfast: <Sunrise size="1em" strokeWidth={1.75} aria-hidden="true" className="inline-block text-brand" />,
-  lunch: <Sun size="1em" strokeWidth={1.75} aria-hidden="true" className="inline-block text-brand" />,
-  dinner: <Moon size="1em" strokeWidth={1.75} aria-hidden="true" className="inline-block text-brand" />,
-  snack: <Apple size="1em" strokeWidth={1.75} aria-hidden="true" className="inline-block text-brand" />,
-};
+const MEAL_ICON = MEAL_ART;
 
 /** "08:30" → "오전 8:30". */
 function fmtClock(hhmm: string): string {
@@ -137,6 +131,9 @@ export function DietBoard({
   const [logs, setLogs] = useState<FoodLog[]>(initial);
   const [photos, setPhotos] = useState<Record<Meal, string[]>>(mealPhotos);
   const [choosingMeal, setChoosingMeal] = useState(false);
+  // 식판에서 담고 있는 끼니. 고르기 전에는 시계를 따른다(첫 렌더에 한 번만 읽는다).
+  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
+  const [hourMeal] = useState<Meal>(() => (date === today ? mealByHour(nowSeoulHHMM()) : "breakfast"));
   const [adding, setAdding] = useState<Meal | null>(null);
   const [detail, setDetail] = useState<Meal | null>(null);
   const [skips, setSkips] = useState<string[]>(mealSkips);
@@ -211,8 +208,6 @@ export function DietBoard({
 
   /** 날짜 → 그 날 식단 주소. 오늘은 쿼리 없이 `/diet`(주소가 하루 지나도 안 낡는다). */
   const dietHref = (d: string) => (d === today ? "/diet" : `/diet?d=${d}`);
-  const prevHref = dietHref(addDaysYmd(date, -1));
-  const nextHref = dietHref(addDaysYmd(date, 1));
 
   /** 특정 날짜(과거)로 이동 — 날짜 선택 팝업에서 호출. 미래는 오늘로 클램프. */
   function goToDate(ymd: string) {
@@ -404,36 +399,17 @@ export function DietBoard({
     });
   }
 
+  const recorded = (meal: Meal) => logs.some((l) => l.meal === meal) || photos[meal].length > 0;
+  const mealKcal = Object.fromEntries(
+    MEALS.map((meal) => [meal, Math.round(logs.filter((l) => l.meal === meal).reduce((sum, l) => sum + l.kcal, 0))]),
+  ) as Record<Meal, number>;
+  const active = currentMeal({ selected: selectedMeal, hourMeal, filled: (m) => recorded(m) || skips.includes(m) });
+
   return (
     <>
     {/* 날짜 이동은 큰 제목 줄 오른쪽 — 따로 한 줄을 쓰지 않는다(2026-09-16 촘촘하게, 캘린더와 같은 자리). */}
     <PageHeader branded title="식단">
-        {/*
-          🔴 날짜 이동은 **버튼이 아니라 Link** 다(2026-09-08). 이유는 오직 하나 —
-          `prefetch` 를 받으려고. 버튼+`router.push` 는 누른 **다음에야** 서버 렌더를
-          시작해서, 한국에서 싱가포르(sin1)까지 왕복이 그대로 기다리는 시간이 된다.
-          `prefetch`(=true)는 화면에 보이는 순간 어제/내일을 미리 받아 두고,
-          Next 는 그 결과를 `staleTimes.static`(기본 5분) 동안 재사용한다 → 눌렀을 때 즉시.
-          ⚠ `prefetch` 를 생략하면 동적 라우트는 `staleTimes.dynamic`(기본 **0초**)이 걸려
-            받아 두자마자 낡은 것으로 처리된다 — 미리 받는 의미가 사라진다.
-          저장·삭제 뒤에는 `router.refresh()` 가 이 캐시도 같이 무효화한다.
-        */}
         <div className="flex items-center gap-1">
-          <Link
-            href={prevHref}
-            prefetch
-            aria-label="이전 날"
-            aria-disabled={pending || undefined}
-            onClick={(e) => {
-              // 저장 중에는 옛 버튼처럼 막는다(낙관적 상태가 화면째 날아가지 않게).
-              if (pending) e.preventDefault();
-            }}
-            className={`flex relative h-8 w-8 after:absolute after:-inset-1.5 after:content-[''] items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 ${
-              pending ? "pointer-events-none opacity-30" : ""
-            }`}
-          >
-            <ChevronLeft aria-hidden="true" size={18} />
-          </Link>
           <button
             type="button"
             onClick={() => setDatePicker(true)}
@@ -444,35 +420,9 @@ export function DietBoard({
             <Calendar aria-hidden="true" size={13} className="text-muted" />
             {isToday ? "오늘" : label}
           </button>
-          {isToday ? (
-            // 오늘이면 '다음 날'이 없다. 주소가 없으니 Link 가 아니라 비활성 버튼 그대로.
-            <button
-              type="button"
-              aria-label="다음 날"
-              disabled
-              className="flex relative h-8 w-8 after:absolute after:-inset-1.5 after:content-[''] items-center justify-center rounded-full text-zinc-500 opacity-30 dark:text-zinc-400"
-            >
-              <ChevronRight aria-hidden="true" size={18} />
-            </button>
-          ) : (
-            <Link
-              href={nextHref}
-              prefetch
-              aria-label="다음 날"
-              aria-disabled={pending || undefined}
-              onClick={(e) => {
-                if (pending) e.preventDefault();
-              }}
-              className={`flex relative h-8 w-8 after:absolute after:-inset-1.5 after:content-[''] items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 ${
-                pending ? "pointer-events-none opacity-30" : ""
-              }`}
-            >
-              <ChevronRight aria-hidden="true" size={18} />
-            </Link>
-          )}
         </div>
     </PageHeader>
-    <main className="app-container space-y-5">
+    <main className="app-container space-y-3">
 
       {(view === "search" || view === "photos") && <section className="app-card space-y-3 p-4" aria-label={view === "search" ? "음식검색" : "사진기록"}>
         <h2 className="font-bold">{view === "search" ? "어느 끼니에 추가할까요?" : "끼니별 사진 기록"}</h2>
@@ -480,56 +430,65 @@ export function DietBoard({
         {MEALS.map(meal => view === "search" ? <button key={meal} type="button" onClick={() => setAdding(meal)} className="mr-2 rounded-xl border border-brand/40 px-4 py-3 text-sm font-semibold text-brand">{MEAL_LABEL[meal]} 음식 찾기</button> : <MultiPhotoPicker key={meal} photos={photos[meal]} isToday={isToday} label={MEAL_LABEL[meal] + " 사진"} onAdd={url => addPhoto(meal, url)} onRemove={url => removePhoto(meal, url)} />)}
       </section>}
       {view === "nutrition" && <h2 className="text-lg font-bold">하루 영양 현황</h2>}
-      <section aria-label="섭취 영양 요약" className="app-card p-5">
-        <EnergySummary consumed={totals.kcal} target={target.kcal} />
-        <div className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
-          <MacroBar label="단백질" consumed={totals.protein} target={target.protein} color="var(--brand)" />
-          <MacroBar label="탄수화물" consumed={totals.carbs} target={target.carbs} color="var(--brand)" />
-          <MacroBar label="지방" consumed={totals.fat} target={target.fat} color="var(--brand)" />
-        </div>
-      </section>
-      {/* 🔴 빠른 기록이 **요약 바로 다음**에 온다(2026-09-25). 기록하러 들어온 사람이
-          가장 먼저 만나야 하는 건 '어제와 같은 걸 또 먹었다' 를 한 번에 남기는 길이다.
-          과거 날짜에서도 쓸 수 있다(그날 먹은 걸 나중에 채워 넣는 게 흔한 사용법). */}
-      <QuickAddBar
-        recent={recent}
-        today={today}
-        date={date}
-        onAdd={addFood}
-        onCopy={copyMeal}
+      <DateStrip date={date} today={today} hrefFor={dietHref} pending={pending} />
+      <CalorieLine mealKcal={mealKcal} totals={totals} target={target} detailed={view === "nutrition"} />
+
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 className="text-sm font-bold">오늘 식판</h2>
+        <button type="button" aria-expanded={choosingMeal} aria-controls="meal-record-picker" onClick={() => setChoosingMeal(value => !value)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand">
+          <Plus size={16} aria-hidden="true" />음식 기록하기
+        </button>
+      </div>
+      {choosingMeal ? <div id="meal-record-picker" role="group" aria-label="기록할 끼니" className="app-card grid grid-cols-4 gap-2 p-3">
+        {MEALS.map(meal => <button key={meal} type="button" onClick={() => { setChoosingMeal(false); setSelectedMeal(meal); setAdding(meal); }} className="flex min-h-16 flex-col items-center justify-center gap-2 rounded-xl bg-brand-soft p-2 text-sm font-semibold text-brand">
+          <span className="text-2xl">{MEAL_ICON[meal]}</span>{MEAL_LABEL[meal]}
+        </button>)}
+      </div> : null}
+
+      <MealTray
+        current={active}
+        onOpen={setDetail}
+        onSelect={setSelectedMeal}
+        meals={MEALS.map((meal) => {
+          const items = logs.filter((l) => l.meal === meal);
+          return {
+            meal,
+            kcal: mealKcal[meal],
+            names: items.map((l) => l.name).join(", "),
+            photo: photos[meal][0] ?? null,
+            recorded: recorded(meal),
+            skipped: skips.includes(meal),
+          };
+        })}
       />
+
+      <section aria-label={`${MEAL_LABEL[active]} 담기`} className="app-card !rounded-3xl p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold">{MEAL_LABEL[active]}에 담기</h2>
+          {recorded(active) ? null : (
+            <button type="button" aria-pressed={skips.includes(active)} data-testid={`meal-skip-${active}`} onClick={() => { setSelectedMeal(active); toggleSkip(active, !skips.includes(active)); }} className="min-h-9 text-xs font-semibold text-muted underline underline-offset-2">
+              {skips.includes(active) ? "안 먹었어요 ✓ · 되돌리기" : "안 먹었어요"}
+            </button>
+          )}
+        </div>
+        <QuickAddBar
+          key={active}
+          meal={active}
+          recent={recent}
+          today={today}
+          date={date}
+          onAdd={(meal, input) => { setSelectedMeal(meal); addFood(meal, input); }}
+          onCopy={(meal, from) => { setSelectedMeal(meal); copyMeal(meal, from); }}
+        />
+        <button type="button" onClick={() => { setSelectedMeal(active); setAdding(active); }} className="mt-2 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-brand text-sm font-semibold text-white dark:text-zinc-950">
+          <Plus size={16} aria-hidden="true" />음식 검색해서 담기
+        </button>
+      </section>
       {quickError ? (
         <p className="text-xs text-danger" role="alert">
           {quickError}
         </p>
       ) : null}
-
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="app-section-label">끼니별 기록</h2>
-        <button type="button" aria-expanded={choosingMeal} aria-controls="meal-record-picker" onClick={() => setChoosingMeal(value => !value)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white dark:text-zinc-950">
-          <Plus size={18} aria-hidden="true" />음식 기록하기
-        </button>
-      </div>
-      {choosingMeal ? <div id="meal-record-picker" role="group" aria-label="기록할 끼니" className="app-card grid grid-cols-4 gap-2 p-3">
-        {MEALS.map(meal => <button key={meal} type="button" onClick={() => { setChoosingMeal(false); setAdding(meal); }} className="flex min-h-16 flex-col items-center justify-center gap-2 rounded-xl bg-brand-soft p-2 text-sm font-semibold text-brand">
-          <span className="text-2xl">{MEAL_ICON[meal]}</span>{MEAL_LABEL[meal]}
-        </button>)}
-      </div> : null}
-
-      {/* 끼니 — 큰 사진 카드 4장 대신 한 장짜리 그룹 목록(썸네일 · 이름 · kcal · 추가) */}
-      <div className="app-list divide-y divide-[var(--line)]">
-        {MEALS.map((meal) => (
-          <MealSection
-            key={meal}
-            meal={meal}
-            items={logs.filter((l) => l.meal === meal)}
-            photos={photos[meal]}
-            onOpen={() => setDetail(meal)}
-            skipped={skips.includes(meal)}
-            onToggleSkip={(on) => toggleSkip(meal, on)}
-          />
-        ))}
-      </div>
 
       {detail ? (
         <MealDetailDialog
@@ -653,53 +612,6 @@ function DatePickerDialog({
   );
 }
 
-function EnergySummary({ consumed, target }: { consumed: number; target: number }) {
-  const pct = target > 0 ? Math.min(100, (consumed / target) * 100) : 0;
-  const over = target > 0 && consumed > target;
-  return (
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="app-eyebrow">섭취 칼로리</p>
-        <p className={`text-sm font-semibold ${over ? "text-danger" : "text-brand"}`}>
-          {over ? `${consumed - target} kcal 초과` : `${Math.max(0, target - consumed)} kcal 남음`}
-        </p>
-      </div>
-      <p className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
-        <span className="text-4xl font-bold tracking-tight">{consumed.toLocaleString()}</span>
-        <span className="text-sm text-muted">/ {target.toLocaleString()} kcal</span>
-      </p>
-      <div role="progressbar" aria-label="섭취 칼로리" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
-        aria-valuetext={`${consumed} / ${target} kcal`}
-        className="mt-4 h-2 overflow-hidden rounded-full bg-brand/10">
-        <div className={`h-full rounded-full ${over ? "bg-danger" : "bg-brand"}`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
-}
-
-function MacroBar({
-  label, consumed, target, color,
-}: {
-  label: string;
-  consumed: number;
-  target: number;
-  color: string;
-}) {
-  const pct = target > 0 ? Math.min(100, (consumed / target) * 100) : 0;
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 text-base font-semibold tabular-nums">{consumed}g</p>
-      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
-        aria-valuetext={`${consumed} / ${target}g`}
-        className="mt-2 h-1 overflow-hidden rounded-full bg-brand/10">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      </div>
-      <p className="mt-1.5 text-xs tabular-nums text-muted">목표 {target}g</p>
-    </div>
-  );
-}
-
 function MacroChip({
   label,
   value,
@@ -736,109 +648,6 @@ function DefaultMealPhoto({
         {MEAL_ICON[meal]}
       </span>
       <span className="text-xs font-semibold text-muted">사진 없음</span>
-    </div>
-  );
-}
-
-/** 끼니 = 하나의 게시물 카드. 즉시삭제 없음 — 탭하면 상세로 들어가 수정·삭제. */
-function MealSection({
-  meal,
-  items,
-  photos,
-  onOpen,
-  skipped = false,
-  onToggleSkip,
-}: {
-  meal: Meal;
-  items: FoodLog[];
-  photos: string[];
-  onOpen: () => void;
-  /** '안 먹었어요' 체크 — 기록이 없을 때만 보인다. 다짐의 끼니 수에는 들어가지 않는다. */
-  skipped?: boolean;
-  onToggleSkip?: (on: boolean) => void;
-}) {
-  const sub = Math.round(items.reduce((s, i) => s + i.kcal, 0));
-  const empty = items.length === 0 && photos.length === 0;
-  const time = mealTimeOf(items);
-  const cover = photos[0] ?? null;
-  // 한 줄 목록 행 — 썸네일 · 끼니 이름(+시간) · 담은 음식 요약 · kcal · 추가.
-  // 기록이 있으면 왼쪽 영역 전체가 '게시물 열기' 버튼(상세에서 수정·삭제).
-  const summary = items.length > 0 ? items.map((it) => it.name).join(", ") : photos.length > 0 ? "사진만 기록됨" : "";
-  const body = (
-    <>
-      <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={cover}
-            alt={`${MEAL_LABEL[meal]} 대표사진`}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <span aria-hidden="true" className="flex h-full w-full items-center justify-center text-xl">
-            {MEAL_ICON[meal]}
-          </span>
-        )}
-        {photos.length > 1 ? (
-          <span className="absolute bottom-0.5 right-0.5 flex items-center gap-0.5 rounded-full bg-black/60 px-1 text-xs font-bold text-white">
-            <Images aria-hidden="true" size={10} />
-            {photos.length}
-          </span>
-        ) : null}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{MEAL_LABEL[meal]}</h2>
-          {time ? <span className="text-xs text-zinc-500 dark:text-zinc-400">{fmtClock(time)}</span> : null}
-        </span>
-        {summary ? (
-          <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{summary}</span>
-        ) : null}
-      </span>
-      {sub > 0 ? (
-        <span className="shrink-0 text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-          {`${sub} kcal`}
-        </span>
-      ) : null}
-    </>
-  );
-  return (
-    <div className="flex min-h-[3.25rem] items-center gap-2 px-3 py-1.5">
-      {empty ? (
-        <div className="flex min-w-0 flex-1 items-center gap-3">{body}</div>
-      ) : (
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`${MEAL_LABEL[meal]} 게시물 열기`}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left transition active:opacity-70"
-        >
-          {body}
-        </button>
-      )}
-      {empty ? (
-        onToggleSkip ? (
-          <button
-            type="button"
-            aria-pressed={skipped}
-            onClick={() => onToggleSkip(!skipped)}
-            data-testid={`meal-skip-${meal}`}
-            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-              skipped
-                ? "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900"
-                : "bg-zinc-100 text-zinc-500 dark:bg-white/[0.08] dark:text-zinc-400"
-            }`}
-          >
-            {skipped ? "안 먹었어요 ✓" : "안 먹었어요"}
-          </button>
-        ) : (
-          <span className="text-xs text-muted">기록 없음</span>
-        )
-      ) : (
-        <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted" />
-      )}
     </div>
   );
 }

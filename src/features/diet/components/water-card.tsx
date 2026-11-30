@@ -120,7 +120,7 @@ export function WaterCard({
       aria-label="수분 섭취"
       data-testid="water-card"
       data-ml={ml}
-      className="app-card px-3 py-3"
+      className="app-card !rounded-3xl px-4 py-3.5"
     >
       <div className="flex items-baseline gap-2">
         <p className="flex items-center gap-1.5 text-sm font-semibold">
@@ -142,12 +142,17 @@ export function WaterCard({
         aria-valuenow={Math.min(100, pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
+        className="relative mt-3 h-16 overflow-hidden rounded-3xl border-2 border-sky-200 bg-sky-50 dark:border-sky-500/40 dark:bg-sky-500/10"
       >
-        <div
-          className="h-full rounded-full bg-brand transition-[width]"
-          style={{ width: `${Math.min(100, pct)}%` }}
-        />
+        <div className="absolute inset-y-0 left-0 bg-sky-400 transition-[width]" style={{ width: `${Math.min(100, pct)}%` }} />
+        <div aria-hidden="true" className="absolute inset-0 flex items-center justify-between px-2">
+          {Array.from({ length: 9 }, (_, i) => (
+            <span key={i} className={i === 4 ? "h-0 w-0.5" : i % 2 ? "h-3 w-0.5 bg-sky-300/70" : "h-6 w-0.5 bg-sky-300/70"} />
+          ))}
+        </div>
+        <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums text-sky-900 dark:text-sky-50">
+          {Math.min(100, Math.round(pct))}%
+        </span>
       </div>
 
       {/* 남은 양을 '무엇을 더 하면 되는지' 로 바꿔 말한다. */}
@@ -163,7 +168,7 @@ export function WaterCard({
             key={cup.ml}
             type="button"
             onClick={() => void add(cup.ml)}
-            className="app-press inline-flex h-9 items-center gap-1 rounded-full bg-zinc-100 px-3 text-xs font-semibold text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-200"
+            className="app-press inline-flex h-11 items-center gap-1 rounded-2xl bg-sky-50 dark:bg-sky-500/10 px-3 text-xs font-semibold text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-200"
           >
             +{cup.ml}ml
             <span className="text-muted">{cup.label}</span>
@@ -176,7 +181,7 @@ export function WaterCard({
           aria-expanded={custom}
           aria-label="마신 양 직접 입력"
           data-testid="water-custom-open"
-          className="app-press inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-zinc-300 px-3 text-xs font-semibold text-zinc-600 disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-300"
+          className="app-press inline-flex h-11 items-center gap-1 rounded-2xl border border-dashed border-zinc-300 px-3 text-xs font-semibold text-zinc-600 disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-300"
         >
           <Plus aria-hidden="true" size={12} />
           직접 입력

@@ -364,7 +364,8 @@ describe("다른 탭도 같은 규칙 (2026-09-15 '다른 탭들도 똑같이')"
     expect(diet).not.toContain('color="#f59e0b"');
     expect(diet).not.toMatch(/<h1[^>]*>\s*<Utensils/);
     const water = read("src/features/diet/components/water-card.tsx");
-    expect(water).not.toMatch(RAINBOW);
+    // 수분 물통은 파랑(2026-11-30 식판 개선안 승인). 그 밖의 무지개 색은 계속 금지.
+    expect(water.replace(/(?:bg|text|border)-sky-\d{2,3}/g, "")).not.toMatch(RAINBOW);
   });
 
   it("캘린더: 토요일 파랑·요약 카드 색 라벨이 없다", () => {
@@ -459,11 +460,14 @@ describe("나머지 탭 촘촘하게 (2026-09-16 '전체적 변경')", () => {
     expect(cal).toContain("<WeightRow");
   });
 
-  it("식단: 날짜 이동이 머리글 안(보드가 머리글을 그린다), 수분은 끼니 아래", () => {
+  it("식단: 날짜 이동은 날짜 띠와 머리글의 달력, 수분은 끼니 아래", () => {
     const board = read("src/features/diet/components/diet-board.tsx");
     const header = between(board, "<PageHeader", "</PageHeader>");
-    expect(header).toContain('aria-label="이전 날"');
-    expect(header).toContain('aria-label="다음 날"');
+    expect(header).toContain('aria-label="날짜 선택 — 과거 식단 등록·수정"');
+    expect(board).toContain("<DateStrip");
+    const tray = read("src/features/diet/components/diet-tray.tsx");
+    expect(tray).toContain('"이전 날"');
+    expect(tray).toContain('"다음 날"');
     const page = read("src/app/diet/page.tsx");
     expect(page).toContain("footer={");
     expect(page.indexOf("<DietBoard")).toBeLessThan(page.indexOf("<WaterCard"));

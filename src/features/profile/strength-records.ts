@@ -1,12 +1,12 @@
-const WEIGHT_LIFTS = [
+const BIG_THREE_LIFTS = [
   { key: "squat_1rm_kg", label: "스쿼트", unit: "kg" },
   { key: "bench_press_1rm_kg", label: "벤치프레스", unit: "kg" },
   { key: "deadlift_1rm_kg", label: "데드리프트", unit: "kg" },
-  { key: "ohp_1rm_kg", label: "OHP", unit: "kg" },
 ] as const;
 
 export const STRENGTH_EXERCISES = [
-  ...WEIGHT_LIFTS,
+  ...BIG_THREE_LIFTS,
+  { key: "ohp_1rm_kg", label: "OHP", unit: "kg" },
   { key: "pull_up_reps", label: "풀업", unit: "회" },
 ] as const;
 
@@ -43,7 +43,7 @@ export function parseStrengthRecords(formData: FormData): StrengthRecords | null
 
 export function strengthWeightTotal(records: StrengthRecords): number | null {
   let total = 0;
-  for (const { key } of WEIGHT_LIFTS) {
+  for (const { key } of BIG_THREE_LIFTS) {
     const weight = records[key];
     if (weight === null) return null;
     total += weight;

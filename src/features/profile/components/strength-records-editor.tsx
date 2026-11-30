@@ -81,7 +81,7 @@ export function StrengthEditor({ records }: { records: StrengthRecords }) {
           </div>
           <div className="mt-2 flex items-center justify-between border-t border-[var(--line)] pt-2">
             <p className="text-sm font-semibold tabular-nums">
-              {total !== null ? `중량 합계 ${total} kg` : <span className="text-xs font-normal text-muted">중량 4종 입력 시 합계 표시</span>}
+              {total !== null ? `3대 합계 ${total} kg` : <span className="text-xs font-normal text-muted">스쿼트·벤치프레스·데드리프트 입력 시 3대 합계 표시</span>}
             </p>
             <button
               type="button"

@@ -4,8 +4,9 @@ import { useRef, useState } from "react";
 
 import type { MediaKind } from "@/features/exercises/exercise-media";
 import { pickMotionSource } from "@/features/exercises/motion-variant";
+import { videoPool } from "@/features/exercises/video-pool";
+import { PooledVideo } from "@/features/exercises/components/pooled-video";
 import { useIsDark } from "@/features/theme/use-is-dark";
-import { useReleaseVideoOnUnmount } from "@/lib/media/video-resource";
 
 type Embed = { provider: "youtube" | "vimeo"; id: string };
 
@@ -113,6 +114,7 @@ export function MediaEmbed({
   autoPlay = false,
   compact = false,
   onTime,
+  nextSrc,
 }: {
   /** 직접 mp4 재생 시각(초) — 운동모드가 영상 동작에 맞춰 자막을 바꾸는 데 쓴다. */
   onTime?: (seconds: number) => void;
@@ -124,12 +126,13 @@ export function MediaEmbed({
   autoPlay?: boolean;
   /** 운동모드에서는 높이를 절반으로 줄이고 전신 비율은 유지한다. */
   compact?: boolean;
+  /** 다음 차례 영상 파일 — 숨긴 채 준비해 두었다가 차례가 되면 바로 보여 준다. */
+  nextSrc?: string | null;
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoRetry, setVideoRetry] = useState(0);
-  const [videoError, setVideoError] = useState(false);
-  useReleaseVideoOnUnmount(videoRef);
+  // 영상 파일별 재시도 횟수·실패 여부. 요소가 파일마다 따로라 상태도 파일별로 둔다.
+  const [retries, setRetries] = useState<Record<string, number>>({});
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const isDark = useIsDark();
   const embed = parseEmbed(url);
   const cutout = kind === "video" && Boolean(darkUrl);
@@ -171,35 +174,33 @@ export function MediaEmbed({
   }
 
   if (kind === "video") {
+    const current = pickMotionSource(url, darkUrl, isDark);
+    const sources = current ? videoPool(current, nextSrc) : [undefined];
+    const videoError = current !== undefined && failedSrc === current;
     return (
       <div className={`${base} flex items-center justify-center`}>
-        <video
-          key={videoRetry}
-          ref={videoRef}
-          src={pickMotionSource(url, darkUrl, isDark)}
-          preload="metadata"
-          controls={!autoPlay}
-          playsInline
-          autoPlay={autoPlay}
-          muted={autoPlay}
-          loop={autoPlay}
-          onLoadedMetadata={(e) => {
-            setVideoError(false);
-            if (autoPlay) e.currentTarget.playbackRate = /^\/exercise-guides\/ai-v[23]\//.test(url) ? 1 : GUIDE_RATE;
-          }}
-          onError={() => setVideoError(true)}
-          onTimeUpdate={onTime ? (e) => onTime(e.currentTarget.currentTime) : undefined}
-          className={`h-auto w-full object-contain ${MEDIA_CAP}`}
-          style={{ maxHeight }}
-        />
+        {sources.map((src, index) => (
+          <PooledVideo
+            key={src ? `${src}#${retries[src] ?? 0}` : "pending"}
+            src={src}
+            active={index === 0}
+            autoPlay={autoPlay}
+            rate={/^\/exercise-guides\/ai-v[23]\//.test(src ?? url) ? 1 : GUIDE_RATE}
+            onReady={() => setFailedSrc((failed) => (failed === src ? null : failed))}
+            onError={() => setFailedSrc(src ?? null)}
+            onTime={onTime}
+            className={`h-auto w-full object-contain ${MEDIA_CAP}`}
+            style={{ maxHeight }}
+          />
+        ))}
         {videoError ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-zinc-950/90 px-5 text-center text-white">
             <p className="text-sm font-semibold">영상을 불러오지 못했어요.</p>
             <button
               type="button"
               onClick={() => {
-                setVideoError(false);
-                setVideoRetry((value) => value + 1);
+                setFailedSrc(null);
+                setRetries((all) => ({ ...all, [current]: (all[current] ?? 0) + 1 }));
               }}
               className="rounded-full bg-white px-4 py-2 text-sm font-bold text-zinc-900"
             >

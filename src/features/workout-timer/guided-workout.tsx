@@ -101,7 +101,7 @@ import { SlideToConfirm } from "@/features/workout-timer/slide-to-confirm";
 import { MediaEmbed } from "@/features/exercises/components/media-embed";
 import { useIsDark } from "@/features/theme/use-is-dark";
 import { nextVideoUrl, RUNNING_MEDIA } from "@/features/workout-timer/next-video";
-import { NextVideoPreload } from "@/features/workout-timer/next-video-preload";
+import { NextVideoPreload, useDelayedPreload } from "@/features/workout-timer/next-video-preload";
 import type { MediaKind } from "@/features/exercises/exercise-media";
 import { OverloadHint } from "@/features/routine/components/overload-hint";
 import type { OverloadAdvice } from "@/features/routine/overload-advice";
@@ -725,6 +725,9 @@ export function GuidedOverlay({
   const isDark = useIsDark();
   const upcomingIndex = adjacentActiveIndex(rowIds, processed, index, 1);
   const preloadSrc = nextVideoUrl(upcomingIndex === null ? undefined : sessionItems[upcomingIndex], isDark);
+  // 지금이 영상이면 다음 영상을 숨긴 채 재생 준비하고, 아니면 파일만 받아 둔다.
+  const hasCurrentVideo = nextVideoUrl(item, isDark) !== null;
+  const preparedSrc = useDelayedPreload(hasCurrentVideo ? preloadSrc : null);
 
   // 현재 위치(항목 rowId)를 그날 저장 — '운동법 보기'로 나갔다 오거나 앱 리로드 후에도
   // 이 운동에서 이어보게(위 index 초기화가 복원). 정상 종료 시 clearActiveRow 로 지운다.
@@ -1699,7 +1702,7 @@ export function GuidedOverlay({
           <div className="w-full max-w-lg sm:px-3">
           <div className="relative w-full [&_.border]:border-0 [&_.rounded-2xl]:rounded-none sm:[&_.rounded-2xl]:rounded-2xl">
             {/* 자극 부위·좌우 화살표는 영상·사진 위에만 얹는다 — 아래 한 줄 자막을 가리지 않게. */}
-            <NextVideoPreload src={preloadSrc} />
+            <NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />
             <ItemVisual
               item={item}
               hideCaption={showIntro}
@@ -1716,6 +1719,7 @@ export function GuidedOverlay({
 
                 </>
               }
+              nextSrc={preparedSrc}
             />
           </div>
           </div>
@@ -2632,7 +2636,9 @@ function VideoWithCaption({
   media,
   steps,
   overlay,
+  nextSrc,
 }: {
+  nextSrc?: string | null;
   media: NonNullable<Extract<GuidedItem, { kind: "main" }>["media"]>;
   steps: string[];
   overlay?: ReactNode;
@@ -2651,6 +2657,7 @@ function VideoWithCaption({
           kind={media.kind}
           autoPlay
           compact
+          nextSrc={nextSrc}
           onTime={spec ? (t) => setVideoSlot(slotOfPhase(motionPhaseAt(t, spec))) : undefined}
         />
         {overlay}
@@ -2692,8 +2699,11 @@ function ItemVisual({
   item,
   hideCaption = false,
   overlay,
+  nextSrc,
 }: {
   item: GuidedItem;
+  /** 숨긴 채 준비해 둘 다음 영상. */
+  nextSrc?: string | null;
   hideCaption?: boolean;
   /** 미디어 위에 얹을 것(자극 부위 그림·좌우 화살표). 자막 줄 위로는 올라가지 않는다. */
   overlay?: ReactNode;
@@ -2709,7 +2719,7 @@ function ItemVisual({
   if (item.kind === "main") {
     const captionSteps = hideCaption ? [] : item.method;
     if (item.media) {
-      return <VideoWithCaption media={item.media} steps={captionSteps} overlay={overlay} />;
+      return <VideoWithCaption media={item.media} steps={captionSteps} overlay={overlay} nextSrc={nextSrc} />;
     }
     const frames = exercisePhotoFrames(item.exerciseId, item.equipment);
     if (frames) return <PhotoWithCaption frames={frames} steps={captionSteps} overlay={overlay} />;
@@ -2723,6 +2733,7 @@ function ItemVisual({
     return (
       <VideoWithCaption
         media={RUNNING_MEDIA}
+        nextSrc={nextSrc}
         steps={hideCaption ? [] : item.method}
         overlay={overlay}
       />

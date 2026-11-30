@@ -34,7 +34,7 @@ export function Section({
         <div className="flex items-baseline justify-between">
           {label ? <h2 className="app-section-label">{label}</h2> : <span />}
           {action ? (
-            <Link href={action.href} className="mb-1.5 px-1 text-sm font-medium text-brand">
+            <Link href={action.href} className="mb-1.5 px-1 text-sm font-medium text-brand relative after:absolute after:-inset-y-3 after:-inset-x-2 after:content-['']">
               {action.label}
             </Link>
           ) : null}

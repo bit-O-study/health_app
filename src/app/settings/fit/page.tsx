@@ -32,7 +32,7 @@ export default async function FitSettingsPage() {
             sessionMinutes: profile.sessionMinutes,
           }}
         />
-        <Link href="/settings/pain" className="block px-1 text-sm font-semibold text-brand">
+        <Link href="/settings/pain" className="flex min-h-11 items-center px-1 text-sm font-semibold text-brand">
           아픈 부위 설정 →
         </Link>
       </main>

@@ -206,7 +206,7 @@ export function CommunityBoard({
               // 탭별 서버 조회. 필터는 URL에 남아 뒤로 가기에도 복원된다.
               onClick={() => navigate(value)}
               aria-pressed={mainTabOf(tab) === value}
-              className={`relative min-h-11 shrink-0 pb-3 text-sm font-semibold transition-colors ${
+              className={`relative min-h-11 min-w-8 shrink-0 pb-3 text-sm font-semibold transition-colors after:absolute after:-inset-x-2 after:inset-y-0 after:content-[''] ${
                 mainTabOf(tab) === value
                   ? "text-zinc-900 dark:text-zinc-50"
                   : "text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300"

@@ -84,7 +84,7 @@ export function WithdrawButton() {
         type="button"
         data-testid="withdraw-account"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 underline-offset-2 transition hover:text-red-500 hover:underline dark:text-zinc-500 dark:hover:text-red-400"
+        className="relative after:absolute after:-inset-y-3 after:-inset-x-2 after:content-[''] inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 underline-offset-2 transition hover:text-red-500 hover:underline dark:text-zinc-500 dark:hover:text-red-400"
       >
         <UserX aria-hidden="true" size={13} />
         회원탈퇴

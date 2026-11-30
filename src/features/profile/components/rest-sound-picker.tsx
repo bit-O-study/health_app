@@ -142,7 +142,7 @@ export function RestSoundPicker() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={busy}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-brand disabled:opacity-50"
+            className="relative after:absolute after:-inset-y-3 after:-inset-x-2 after:content-[''] inline-flex items-center gap-1 text-xs font-semibold text-brand disabled:opacity-50"
           >
             <Upload aria-hidden="true" size={12} />
             {hasCustom ? "내 소리 변경" : "내 소리 올리기"}

@@ -171,7 +171,7 @@ export default async function MyPage() {
           <form action={signOut}>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 underline-offset-2 transition hover:text-zinc-600 hover:underline dark:text-zinc-500 dark:hover:text-zinc-300"
+              className="relative after:absolute after:-inset-y-3 after:-inset-x-2 after:content-[''] inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 underline-offset-2 transition hover:text-zinc-600 hover:underline dark:text-zinc-500 dark:hover:text-zinc-300"
             >
               <LogOut aria-hidden="true" size={13} />
               로그아웃

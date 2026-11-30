@@ -11,7 +11,7 @@ const button = "rounded-xl bg-brand px-4 py-3 font-semibold text-white dark:text
 export function RefreshSupport() {
   const router = useRouter();
   useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); },60000); return () => clearInterval(id); },[router]);
-  return <button className="text-sm underline" onClick={()=>router.refresh()}>새로고침</button>;
+  return <button className="min-h-11 px-2 text-sm underline" onClick={()=>router.refresh()}>새로고침</button>;
 }
 export function ReadSupport({id}:{id:string}) {
   useEffect(()=>{ void readTicket(id); },[id]); return null;

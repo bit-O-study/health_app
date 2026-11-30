@@ -38,7 +38,7 @@ export function PageHeader({
 }) {
   const label = typeof back === "string" ? back : null;
   const backCls =
-    "-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-full pr-2 text-sm font-medium text-brand transition active:opacity-60";
+    "-ml-2 inline-flex min-h-11 min-w-11 items-center gap-0.5 rounded-full pr-2 text-sm font-medium text-brand transition active:opacity-60";
   const backInner = (
     <>
       <ChevronLeft aria-hidden="true" size={22} />

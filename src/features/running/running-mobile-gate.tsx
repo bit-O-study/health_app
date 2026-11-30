@@ -44,12 +44,12 @@ export function RunningMobileGate({
   }, []);
 
   if (state === "checking") {
-    return <div className="h-[100dvh] w-full bg-zinc-950" />;
+    return <div className="h-[calc(100dvh-env(safe-area-inset-top))] w-full bg-zinc-950" />;
   }
 
   if (state === "desktop") {
     return (
-      <div className="flex h-[100dvh] w-full flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-white">
+      <div className="flex h-[calc(100dvh-env(safe-area-inset-top))] w-full flex-col items-center justify-center gap-4 bg-zinc-950 px-6 text-center text-white">
         <Smartphone size={48} aria-hidden="true" />
         <h1 className="text-2xl font-bold">런닝 모드는 휴대폰 전용입니다</h1>
         <p className="max-w-xs text-sm leading-6 text-zinc-400">
@@ -69,12 +69,12 @@ export function RunningMobileGate({
 
   // 모드 선택 화면 — 실내(카메라) / 야외(GPS)
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col items-center justify-center gap-6 bg-gradient-to-b from-zinc-950 to-zinc-900 px-6 text-center text-white">
+    <div className="relative flex h-[calc(100dvh-env(safe-area-inset-top))] w-full flex-col items-center justify-center gap-6 bg-gradient-to-b from-zinc-950 to-zinc-900 px-6 text-center text-white">
       {/* 나가기 → 운동 화면으로 */}
       <button
         type="button"
         onClick={() => router.push("/routine")}
-        className="absolute left-4 top-[max(env(safe-area-inset-top),1rem)] z-10 inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold text-white/90 active:scale-95"
+        className="absolute left-4 top-[max(env(safe-area-inset-top),1rem)] z-10 inline-flex min-h-11 items-center gap-1 rounded-full bg-white/10 px-3 text-sm font-semibold text-white/90 active:scale-95"
       >
         <ChevronLeft aria-hidden="true" size={16} />
         나가기

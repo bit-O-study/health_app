@@ -106,7 +106,7 @@ export function WeeklyReportCard({
           </h2>
           <Link
             href="/settings/progress"
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+            className="relative after:absolute after:-inset-y-3 after:-inset-x-1 after:content-[''] inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
           >
             성장 그래프
             <ArrowUpRight aria-hidden="true" size={13} />
@@ -147,7 +147,7 @@ export function WeeklyReportCard({
         </h2>
         <Link
           href="/settings/progress"
-          className="inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+          className="relative after:absolute after:-inset-y-3 after:-inset-x-1 after:content-[''] inline-flex items-center gap-0.5 text-xs font-semibold text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
         >
           성장 그래프
           <ArrowUpRight aria-hidden="true" size={13} />

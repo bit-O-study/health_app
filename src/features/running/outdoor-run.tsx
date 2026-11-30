@@ -625,7 +625,7 @@ export function OutdoorRun({
             <button
               type="button"
               onClick={onExit}
-              className="absolute left-4 top-[max(env(safe-area-inset-top),1rem)] inline-flex items-center gap-1 rounded-full bg-black/10 px-3 py-1.5 text-sm font-semibold text-emerald-950 active:scale-95"
+              className="absolute left-4 top-[max(env(safe-area-inset-top),1rem)] inline-flex min-h-11 items-center gap-1 rounded-full bg-black/10 px-3 text-sm font-semibold text-emerald-950 active:scale-95"
             >
               ← 나가기
             </button>

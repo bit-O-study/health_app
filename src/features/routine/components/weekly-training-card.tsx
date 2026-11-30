@@ -277,7 +277,7 @@ export function WeeklyTrainingCard({
           ) : null}
 
           {!viewerIsOther && untouchedSubs.length > 0 ? (
-            <Link href="/plan/muscle" className="mt-2 inline-flex text-xs font-semibold text-brand">
+            <Link href="/plan/muscle" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-brand">
               부위별로 운동 찾아보기 →
             </Link>
           ) : null}

@@ -36,7 +36,7 @@ export function NicknameEditor({ initial }: { initial: string }) {
           setErr(null);
           setEditing(true);
         }}
-        className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand transition active:opacity-60"
+        className="mt-1.5 relative after:absolute after:-inset-y-3 after:-inset-x-2 after:content-[''] inline-flex items-center gap-1 text-xs font-semibold text-brand transition active:opacity-60"
       >
         <Pencil aria-hidden="true" size={12} />
         {initial ? "닉네임 수정" : "닉네임 설정"}

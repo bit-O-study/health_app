@@ -74,7 +74,7 @@ export function PromoBanner() {
             onClick={() => setI(idx)}
             aria-label={`${idx + 1}번 배너: ${slide.headline}`}
             aria-current={idx === i ? "true" : undefined}
-            className={`h-2 w-2 rounded-full border border-white transition ${idx === i ? "bg-white" : "bg-transparent hover:bg-white/60"}`}
+            className={`relative after:absolute after:-inset-x-1 after:-inset-y-4 after:content-[''] h-2 w-2 rounded-full border border-white transition ${idx === i ? "bg-white" : "bg-transparent hover:bg-white/60"}`}
           />
         ))}
       </div>

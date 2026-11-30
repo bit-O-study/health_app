@@ -69,7 +69,7 @@ export function ThemePicker() {
               role="radio"
               aria-checked={selected}
               onClick={() => select(opt.value)}
-              className={`min-w-14 rounded-[8px] px-3 py-1 text-sm transition ${
+              className={`relative after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] min-w-14 rounded-[8px] px-3 py-1 text-sm transition ${
                 selected
                   ? "bg-white font-semibold text-zinc-900 shadow-sm dark:bg-zinc-600 dark:text-white"
                   : "text-zinc-600 dark:text-zinc-400"

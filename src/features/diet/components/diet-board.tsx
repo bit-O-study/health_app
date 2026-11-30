@@ -415,7 +415,7 @@ export function DietBoard({
             onClick={() => setDatePicker(true)}
             onDoubleClick={() => setDatePicker(true)}
             aria-label="날짜 선택 — 과거 식단 등록·수정"
-            className="flex min-w-[4.5rem] items-center justify-center gap-1 rounded-full px-2 py-1 text-sm font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="relative after:absolute after:-inset-y-2 after:-inset-x-0 after:content-[''] flex min-w-[4.5rem] items-center justify-center gap-1 rounded-full px-2 py-1 text-sm font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <Calendar aria-hidden="true" size={13} className="text-muted" />
             {isToday ? "오늘" : label}

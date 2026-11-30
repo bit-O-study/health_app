@@ -12,6 +12,8 @@ import { PermissionNudge } from "@/features/notifications/components/permission-
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getUserProfile } from "@/features/profile/data-access";
 import { getHomeDashboard } from "@/features/home/home-data";
+import { buildAppStatus } from "@/features/home/app-status";
+import { seoulYmd } from "@/features/routine/data";
 import { getFitAccess } from "@/features/routine/fit-access";
 import { launcherFlags } from "@/features/launcher/launcher-flags.server";
 import { AppGrid } from "@/features/launcher/components/app-grid";
@@ -51,12 +53,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const { todayCommitments } = dashboard;
   const doneCount = todayCommitments.filter(c => c.done).length;
+  const appStatus = buildAppStatus({
+    days: dashboard.contributions,
+    todayYmd: seoulYmd(),
+    dietLoggedToday: dashboard.hasFoodLog,
+    dietDaysThisWeek: weekly.current.dietLoggedDays,
+  });
 
   return (
     <div className="app-page overflow-x-clip">
-      <main className="app-container space-y-4">
-        <header className="flex items-center justify-between gap-3 py-2">
-          <Link href="/home" aria-label="헬쑤 홈"><Logo size={40} wordClassName="text-2xl" /></Link>
+      <main className="app-container space-y-3">
+        <header className="flex items-center justify-between gap-3">
+          <Link href="/home" aria-label="헬쑤 홈"><Logo size={32} wordClassName="text-xl" /></Link>
           <div className="flex items-center gap-1 pb-0.5">
             <NotificationBell />
             <Link href="/settings" aria-label="설정" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted transition hover:bg-zinc-100 dark:hover:bg-white/[0.08]">
@@ -68,19 +76,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {/* 광고 배너는 맨 위 사진 배너 그대로(사용자 요청으로 원상복구, 2026-09-15). */}
         {/* 라이트(990원) 혜택 — 홈 홍보 배너 없음(2026-10-02). fitAccess.full = 라이트 이상. */}
         {fitAccess.full ? null : <PromoBanner />}
-        <PermissionNudge />
+        <div className="empty:hidden [&>div]:rounded-3xl [&>div]:border [&>div]:border-line [&>div]:bg-white [&>div]:px-4 [&>div]:py-1.5 dark:[&>div]:bg-white/[0.06]">
+          <PermissionNudge />
+        </div>
 
         {/* 앱 아이콘 판 — 여기서 각 앱으로 들어간다. */}
         {/* 라이트 · 오늘 한 줄(2026-10-08) — 내 기록에서 지금 제일 쓸모 있는 말 하나. 늦게 와도 홈을 막지 않게. */}
         {fitAccess.full && briefing ? <HomeBriefingCard briefing={briefing} /> : null}
 
-        <AppGrid initialEditing={editing} key={`${user.id}:${editing}`} userId={user.id} enabledFlags={flags} />
+        <AppGrid status={appStatus} initialEditing={editing} key={`${user.id}:${editing}`} userId={user.id} enabledFlags={flags} />
 
             <Link
-              href="/commitments"
-              className="app-card group block p-4 transition hover:-translate-y-0.5 hover:border-brand/20 sm:p-5"
+              href={todayCommitments.length === 0 ? "/commitments/new" : "/commitments"}
+              className="app-card group block px-4 py-3 transition hover:-translate-y-0.5 hover:border-brand/20"
             >
-              <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="mb-1 flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
                   <Target aria-hidden="true" size={15} className="shrink-0 text-brand" />
                   <span className="truncate text-sm font-bold text-zinc-900 dark:text-zinc-100">오늘의 다짐</span>
@@ -94,9 +104,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </div>
 
               {todayCommitments.length === 0 ? (
-                <p className="text-sm leading-6 text-zinc-500 dark:text-zinc-400">
-                  오늘 진행 중인 다짐이 없어요. 작은 목표부터 만들어 보세요.
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm leading-6 text-muted">작은 목표 하나부터 시작해요.</p>
+                  <span className="shrink-0 rounded-full bg-brand/10 px-3 py-1.5 text-xs font-bold text-brand">다짐 만들기</span>
+                </div>
               ) : (
                 <ul className="space-y-2.5">
                   {todayCommitments.map((c) => (

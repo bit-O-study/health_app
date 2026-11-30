@@ -43,25 +43,25 @@ export function PromoBanner() {
 
   const s = SLIDES[i];
   return (
-    <section className="relative mb-5" aria-label="함께하는 서비스">
+    <section className="relative" aria-label="함께하는 서비스">
       <a
         href={s.url}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`${s.headline} — ${s.cta}`}
-        className="group relative block min-h-[154px] overflow-hidden rounded-md bg-zinc-950 text-white shadow-[0_12px_32px_rgba(0,0,0,0.18)] transition active:scale-[0.995] sm:min-h-[174px]"
+        className="group relative block min-h-[92px] overflow-hidden rounded-3xl bg-zinc-950 text-white transition active:scale-[0.995] sm:min-h-[116px]"
       >
         <Image src={s.image} alt="" fill priority sizes="(max-width: 768px) 100vw, 768px" className="object-cover transition duration-700 group-hover:scale-[1.02]" />
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/75 to-black/5" />
-        <div className="relative flex min-h-[154px] max-w-[72%] flex-col justify-center px-5 py-5 sm:min-h-[174px] sm:max-w-[66%] sm:px-7">
+        <div className="relative flex min-h-[92px] max-w-[72%] flex-col justify-center px-5 py-3 sm:min-h-[116px] sm:max-w-[66%] sm:px-7">
             <p className={`text-[10px] font-bold uppercase tracking-[0.16em] ${s.accent}`}>
               AD · 함께하는 서비스
             </p>
-            <p className="mt-2 text-xl font-black leading-tight sm:text-2xl">
+            <p className="mt-1 text-base font-black leading-tight sm:text-xl">
               {s.headline}
             </p>
-            <p className="mt-1 text-xs leading-5 text-white/75 sm:text-sm">{s.sub}</p>
-            <span className="mt-3 inline-flex w-fit border-b border-white/70 pb-0.5 text-xs font-bold text-white sm:text-sm">
+            <p className="mt-0.5 truncate text-xs leading-5 text-white/75">{s.sub}</p>
+            <span className="mt-1 hidden w-fit border-b border-white/70 pb-0.5 text-xs font-bold text-white sm:text-sm">
               {s.cta} <span aria-hidden="true" className="ml-1">→</span>
             </span>
         </div>

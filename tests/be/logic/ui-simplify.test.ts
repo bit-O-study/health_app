@@ -140,9 +140,9 @@ describe("홈 구성", () => {
     );
   });
 
-  it("광고 배너는 원래 사진 배너 그대로(사용자 요청 원상복구)", () => {
+  it("광고 배너는 사진 배너를 유지하고 높이만 낮춘다(2026-11-30 홈 개선안 승인)", () => {
     const promo = read("src/features/cross-promo/promo-banner.tsx");
-    expect(promo).toContain("min-h-[154px]");
+    expect(promo).toContain("min-h-[92px]");
     expect(promo).toContain('aria-label="광고 배너 선택"');
   });
 });

@@ -159,7 +159,7 @@ export function WeeklyReportCard({
           : "한 주 전체 · 지난주와 비교"}
       </p>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 [&>div]:rounded-2xl [&>div]:bg-zinc-100 [&>div]:px-3 [&>div]:py-2 dark:[&>div]:bg-white/[0.07]">
         <Stat
           label="운동한 날"
           value={`${current.workoutDays}일`}

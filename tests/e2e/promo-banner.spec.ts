@@ -15,7 +15,7 @@ test("메인 광고 배너가 사진 중심 레이아웃과 직접 이동 점을
   expect(await image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
   const link = banner.getByRole("link");
-  expect(await link.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius))).toBeLessThanOrEqual(8);
+  expect(await link.evaluate((el) => parseFloat(getComputedStyle(el).borderRadius))).toBeGreaterThanOrEqual(20);
 
   const second = banner.getByRole("button", { name: /2번 배너/ });
   await second.click();

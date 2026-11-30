@@ -9,7 +9,6 @@ import {
   Dumbbell,
   LogIn,
   Moon,
-  Sparkles,
 } from "lucide-react";
 
 import { NotificationBell } from "@/features/notifications/notification-center";
@@ -220,7 +219,7 @@ function LoggedOutHero() {
   return (
     <section className="flex flex-col items-start gap-6 py-10">
       <span className="inline-flex items-center gap-2 rounded-full border border-brand/40 bg-brand-soft px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
-        <Sparkles aria-hidden="true" size={14} />
+        <Dumbbell aria-hidden="true" size={14} />
         Personalized workout
       </span>
       <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
@@ -270,7 +269,7 @@ function NoRoutinePrompt() {
         className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-brand px-6 text-sm font-semibold text-white dark:text-zinc-950 transition hover:bg-brand/90"
         href="/settings/routine"
       >
-        <Sparkles aria-hidden="true" size={17} />
+        <Dumbbell aria-hidden="true" size={17} />
         추천 루틴에서 시작하기
       </Link>
     </section>

@@ -1,3 +1,4 @@
+import { koreanDate } from "@/lib/format/korean-date";
 import { DEFAULT_WEIGHT_KG } from "@/features/routine/default-weight";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -248,7 +249,7 @@ export default async function ScorePage() {
             </svg>
 
             <div className="min-w-0 flex-1 space-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              <p className="truncate">마지막 완료 {s.lastCompletedYmd ?? "—"}</p>
+              <p className="truncate">마지막 완료 {s.lastCompletedYmd ? koreanDate(s.lastCompletedYmd, seoulYmd()) : "—"}</p>
               <p className="truncate">
                 체중 기준 {userWeight}kg{profile.weightKg === null ? " (65kg 가정)" : ""}
               </p>

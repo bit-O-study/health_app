@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Dumbbell, Loader2, Plus, Trash2 } from "lucide-react";
 
 import {
   conditioningDefaults,
@@ -222,7 +222,7 @@ export function ConditioningEditor({
               onClick={recommend}
               className="inline-flex relative h-7 after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] items-center gap-1 whitespace-nowrap rounded-md border border-brand/40 bg-brand-soft px-2 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-60"
             >
-              <Sparkles aria-hidden="true" size={13} />
+              <Dumbbell aria-hidden="true" size={13} />
               추천으로 채우기
             </button>
           ) : null}

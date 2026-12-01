@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createWorkoutSessionId } from "./session-id";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { CheckCircle2, Pause, Play, Plus, Save, Timer } from "lucide-react";
+import { CheckCircle2, Pause, Play, Plus, RotateCcw, Save, Timer } from "lucide-react";
 
 import { useTodayOrder } from "@/features/routine/components/today-order-scope";
 import {
@@ -23,6 +23,7 @@ import {
   readTimer,
   readFinished,
   reconcileResume,
+  resetSessionTimer,
   seoulTodayYmd,
   setSavedMark,
   startSessionState,
@@ -189,6 +190,7 @@ export function WorkoutSessionTimer({
   const [guided, setGuided] = useState(false);
   const [sessionFinished, setSessionFinished] = useState(false);
   const [saveAsk, setSaveAsk] = useState(false);
+  const [resetAsk, setResetAsk] = useState(false);
   const [savingErr, setSavingErr] = useState<string | null>(null);
   // 자정 롤오버 중복 방지 — 한 번 처리한 forDate 는 다시 처리 안 함
   const rolledOverRef = useRef<string | null>(null);
@@ -430,6 +432,25 @@ export function WorkoutSessionTimer({
   function requestSave() {
     setSaveAsk(true);
   }
+  function confirmReset() {
+    setResetAsk(false);
+    const current = stateRef.current;
+    if (!current || endingRef.current) return;
+    const fresh = resetSessionTimer(
+      current,
+      seoulTodayYmd(),
+      Date.now(),
+      createWorkoutSessionId(),
+    );
+    pendingDurationRef.current = null;
+    stateRef.current = fresh;
+    setState(fresh);
+    setSavingErr(null);
+    lastActivityRef.current = Date.now();
+    promptedRef.current = false;
+    clearPrompt();
+    void updateActiveActivityAction(queueToRestInputs(queueRef.current));
+  }
   /**
    * 타이머 종료 공통 — '아직 안 올린' 누적 시간을 DB 에 더하고(=기록) 타이머 reset.
    * 종료 알림도 정리한다. 다시 운동을 시작하면 그날 누적에 이어 더해진다.
@@ -652,8 +673,20 @@ export function WorkoutSessionTimer({
           setGuided(false);
         }}
         onAllComplete={handleGuidedAllComplete}
-        // 운동 페이지(가이드) 안에는 경과 시간만 표시(중단/다시 시작 버튼 없음).
-        elapsedLabel={<LiveElapsed state={state} />}
+        elapsedLabel={
+          <>
+            <LiveElapsed state={state} />
+            <button
+              type="button"
+              aria-label="운동시간 초기화"
+              onClick={() => setResetAsk(true)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
+            >
+              <RotateCcw aria-hidden="true" size={13} />
+              시간 초기화
+            </button>
+          </>
+        }
         running={running}
         showGuide={showGuide}
         lockWeightReps={lockWeightReps}
@@ -699,6 +732,16 @@ export function WorkoutSessionTimer({
           )}
           <button
             type="button"
+            aria-label="운동시간 초기화"
+            title="운동시간 초기화"
+            onClick={() => setResetAsk(true)}
+            className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-semibold text-brand transition hover:bg-brand-soft"
+          >
+            <RotateCcw aria-hidden="true" size={14} />
+            초기화
+          </button>
+          <button
+            type="button"
             aria-label="정지하고 시간 저장"
             title="정지하고 시간 저장"
             onClick={requestSave}
@@ -723,6 +766,15 @@ export function WorkoutSessionTimer({
         </button>
       )}
       {overlay}
+      <ConfirmDialog
+        open={resetAsk}
+        title="운동시간 초기화"
+        message="전체 운동시간을 00:00으로 되돌릴까요? 아직 저장하지 않은 시간은 사라집니다. 완료한 운동과 캘린더에 이미 저장된 기록은 유지됩니다."
+        confirmLabel="초기화"
+        tone="danger"
+        onConfirm={confirmReset}
+        onCancel={() => setResetAsk(false)}
+      />
       <ConfirmDialog
         open={saveAsk}
         title="운동 정지 + 저장"

@@ -999,6 +999,7 @@ export function GuidedOverlay({
         ? editSets
         : item.sets
       : 0;
+  const activeSetValue = item?.kind === "main" ? currentSetValue(item) : null;
   // 시간 운동의 유효 횟수(=목표 초). 고정 끔이면 스크러버(초), 켜짐이면 계획값.
   const effReps =
     item && item.kind === "main" ? (editable ? editReps : item.reps) : 0;
@@ -1867,7 +1868,7 @@ export function GuidedOverlay({
                   {/* 시간 운동(플랭크 등)은 '횟수' 대신 '목표 시간(초)'로 다룬다 — reps 칸 재사용. */}
                   <NumberScrubber
                     label={timed ? "시간" : "횟수"}
-                    value={editReps}
+                    value={activeSetValue?.reps ?? editReps}
                     unit={timed ? "초" : "회"}
                     min={timed ? 5 : 1}
                     max={timed ? 600 : 100}
@@ -1946,6 +1947,9 @@ export function GuidedOverlay({
                   const details = replaceRemainingSets(prefix, setsDone, stored.doneSets ?? [], remaining);
                   setMainEdit(item.rowId, { ...stored, w: remaining[0].weightKg, reps: remaining[0].reps,
                     sets: details.length, bySet: {}, sessionPlan: { exerciseId: item.exerciseId, details } });
+                  setEditW(remaining[0].weightKg);
+                  setEditReps(remaining[0].reps);
+                  setEditSets(details.length);
                   setSessionItems(rows => rows.map(row => row.rowId === item.rowId ? withSessionPlan(item, details) : row));
                 }} />
             )}
@@ -1953,9 +1957,9 @@ export function GuidedOverlay({
             {/* 무게 보조 줄 — 바벨·원판·기구는 2.5kg 미세 조정, 덤벨 2개는 양손 합계의 한 손 무게. */}
             {item.kind === "main" && !timed ? (
               <WeightAssistRow
-                weightKg={editable ? editW : item.weightKg}
+                weightKg={activeSetValue?.w ?? null}
                 fineKg={editable ? fineKg : null}
-                perHandKg={perHandKg(editable ? editW : item.weightKg, implement)}
+                perHandKg={perHandKg(activeSetValue?.w ?? null, implement)}
                 onFine={(delta) => {
                   if (editW === null) return;
                   const next = Math.round((editW + delta) * 100) / 100;
@@ -1974,7 +1978,7 @@ export function GuidedOverlay({
             {item.kind === "main" ? (
               <div className="mt-2 w-full">
                 <PlateHint
-                  weightKg={editable ? editW : item.weightKg}
+                  weightKg={activeSetValue?.w ?? null}
                   equipment={item.equipment}
                   compact
                 />

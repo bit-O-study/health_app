@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // 운동 1개 완료마다 그날 누적 시간을 '이중 가산 없이' 더하기 위한 delta 계산.
 // timer-store 는 client 모듈이라 node 환경에선 window/localStorage 를 스텁한다.
@@ -35,6 +35,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   delete (globalThis as Record<string, unknown>).window;
   delete (globalThis as Record<string, unknown>).localStorage;
 });
@@ -126,5 +127,33 @@ describe("startSessionState (같은 날 이어 시작)", () => {
   it("끝낸 기록은 저장소에 남았다가 다시 읽힌다", () => {
     mod.writeFinished({ forDate: "2026-09-25", totalSec: 90 });
     expect(mod.readFinished()).toEqual({ forDate: "2026-09-25", totalSec: 90 });
+  });
+});
+
+describe("resetSessionTimer (전체 운동시간 초기화)", () => {
+  it.each([null, 1_000])("실행/일시정지 상태를 유지하고 새로고침해도 0부터 복원한다 (%s)", (pausedAt) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const old = { ...pausedState("2026-12-01", 600_000), pausedAt, baseSec: 300, sessionId: "old" };
+    mod.setSavedMark({ forDate: old.forDate, savedSec: 450 });
+    mod.writeFinished({ forDate: old.forDate, totalSec: 300 });
+    const fresh = mod.resetSessionTimer(old, "2026-12-01", 10_000, "new");
+    expect(fresh).toEqual({ sessionId: "new", startedAt: 10_000, pausedAt: pausedAt === null ? null : 10_000,
+      accumulated: 0, forDate: "2026-12-01", baseSec: 0, lastSeenAt: 10_000 });
+    expect(mod.readTimer()).toEqual(fresh);
+    expect(mod.readFinished()).toBeNull();
+    expect(mod.elapsedMs(mod.readTimer())).toBe(0);
+    vi.advanceTimersByTime(5_000);
+    expect(mod.elapsedMs(mod.readTimer())).toBe(pausedAt === null ? 5_000 : 0);
+    // 이전 저장 기준(450초)이 새 측정 5초의 저장을 막으면 안 된다.
+    expect(mod.takeUnsavedDelta({ ...fresh, pausedAt: 15_000, accumulated: 5_000 })).toEqual({ forDate: "2026-12-01", deltaSec: 5 });
+    expect(mod.takeUnsavedDelta({ ...fresh, pausedAt: 15_000, accumulated: 5_000 })).toBeNull();
+    expect(old.accumulated).toBe(600_000);
+  });
+
+  it("자정을 넘겼으면 초기화 시 오늘 날짜로 새로 측정한다", () => {
+    const fresh = mod.resetSessionTimer(pausedState("2026-11-30", 600_000), "2026-12-01", 10_000, "new");
+    expect(fresh.forDate).toBe("2026-12-01");
+    expect(fresh.accumulated).toBe(0);
   });
 });

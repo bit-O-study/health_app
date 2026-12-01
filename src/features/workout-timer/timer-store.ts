@@ -201,6 +201,21 @@ export function setSavedMark(m: { forDate: string; savedSec: number }) {
   writeSaved(m);
 }
 
+/** 미저장 측정만 버린다. DB 기록은 유지하고 이후 저장은 새 측정 시간만 더한다. */
+export function resetSessionTimer(
+  previous: TimerState,
+  today: string,
+  now: number,
+  sessionId: string,
+): TimerState {
+  const { state } = startSessionState(null, today, now, sessionId);
+  if (previous.pausedAt !== null) state.pausedAt = now;
+  clearSavedMark();
+  writeFinished(null);
+  writeTimer(state);
+  return state;
+}
+
 /** 사람이 읽는 mm:ss 또는 hh:mm:ss */
 export function formatElapsed(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));

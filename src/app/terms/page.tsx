@@ -35,7 +35,7 @@ export default function TermsPage() {
         <Section title="2. 계정">
           <p>
             계정은 본인만 사용해야 하며, 로그인 정보를 관리할 책임은 이용자에게 있습니다. 만 14세 미만은 가입할 수
-            없습니다. 설정에서 언제든 탈퇴할 수 있습니다(<Link href="/account-deletion" className="text-brand underline">계정 삭제 안내</Link>).
+            없습니다. 설정에서 언제든 탈퇴할 수 있으며 탈퇴 30일 뒤 데이터가 영구 삭제됩니다(<Link href="/account-deletion" className="text-brand underline">계정 삭제 안내</Link>).
           </p>
         </Section>
 

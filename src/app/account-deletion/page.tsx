@@ -70,11 +70,10 @@ export default function AccountDeletionPage() {
         <section className="border-t border-line px-1 pt-4">
           <h2 className="mb-2 text-base font-semibold tracking-tight text-zinc-950 dark:text-white">처리 절차 및 보관 기간</h2>
           <p>
-            회원 탈퇴 시 계정은 <b className="font-semibold">즉시 비활성화</b>되어 더 이상 로그인·이용할 수
-            없습니다. 개인정보 및 이용자 콘텐츠의 <b className="font-semibold">완전 삭제를 원하시면</b> 위
-            이메일로 요청해 주시면 본인 확인 후 영구 삭제 처리해 드립니다. 부정 이용 방지·분쟁 대응
-            또는 관련 법령상 보관이 필요한 정보는 해당 목적/기간에 한해 보관될 수 있습니다. 자세한
-            내용은{" "}
+            회원 탈퇴 시 계정은 <b className="font-semibold">즉시 비활성화</b>되고, <b className="font-semibold">30일 뒤 계정과
+            기록·사진이 자동으로 영구 삭제</b>됩니다. 30일 안에는 위 이메일로 복구를 요청할 수 있고, 바로 삭제를 원하셔도
+            이메일로 요청해 주세요. 부정 이용으로 정지된 계정의 정보와 관련 법령상 보관이 필요한 정보는 해당 목적/기간에
+            한해 보관될 수 있습니다. 자세한 내용은{" "}
             <a href="/privacy" className="text-brand underline">
               개인정보처리방침
             </a>

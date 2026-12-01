@@ -397,7 +397,7 @@ export function AuthForm({
       </div>
 
       <p className="mt-3 text-center text-xs text-muted">
-        가입하거나 계속하면{" "}
+        가입하거나 계속하면 만 14세 이상이며{" "}
         <Link href="/terms" className="underline">이용약관</Link>과{" "}
         <Link href="/privacy" className="underline">개인정보처리방침</Link>에 동의하게 됩니다.
       </p>

@@ -73,7 +73,7 @@ export default async function SuspendedPage() {
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {withdrawn
-              ? "회원탈퇴가 완료되었습니다. 데이터는 일정 기간 보관되며, 복구를 원하시면 운영팀에 문의해 주세요."
+              ? "회원탈퇴가 완료되었습니다. 데이터는 30일 동안 보관한 뒤 영구 삭제돼요. 그 전에 복구하려면 운영팀에 문의해 주세요."
               : isBan
                 ? "관리자에 의해 계정이 영구 정지되었습니다. 문의가 필요하면 운영팀에 연락해 주세요."
                 : prof?.suspended_until

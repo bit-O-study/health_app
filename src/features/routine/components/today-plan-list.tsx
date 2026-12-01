@@ -31,7 +31,7 @@ import {
 import { estimateStrengthKcal } from "@/features/routine/calories";
 import { setExerciseStatusAction } from "@/features/routine/exercise-completion-actions";
 import { addWorkoutDurationAction } from "@/features/workout-timer/workout-session-actions";
-import { getSetsDone } from "@/features/workout-timer/workout-edit-store";
+import { getSetsDone, getMainEdit, setMainEdit, syncMainEdit, useWorkoutEdits } from "@/features/workout-timer/workout-edit-store";
 import {
   minEditableSets,
   setsBelowDoneMessage,
@@ -133,6 +133,16 @@ export function TodayPlanList({
   const coalescedRefresh = useCoalescedRefresh();
   const rest = useRestTimer();
   const [order, setOrder] = useState(items);
+  const workoutEdits = useWorkoutEdits();
+  useEffect(() => {
+    setOrder(current => current.map(row => {
+      const incoming = items.find(item => item.id === row.id);
+      return incoming ? { ...row, ...incoming } : row;
+    }));
+    for (const item of items) {
+      syncMainEdit({ ...item, rowId: item.id });
+    }
+  }, [items]);
   const [done, setDone] = useState<Set<string>>(new Set(doneIds));
   const [skipped, setSkipped] = useState<Set<string>>(new Set(skippedIds));
 
@@ -486,7 +496,20 @@ export function TodayPlanList({
     {/* 테스트가 잡는 이름 — 예전엔 `ul.space-y-2` 순서로 찾았는데, 촘촘하게 바꾸며
         여백 클래스가 사라져 목록을 못 찾았다(2026-09-19). 모양이 아니라 이름으로 잡는다. */}
     <ul data-testid="today-main-list" className="divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-strong)]">
-      {order.map((item, index) => {
+      {order.map((row, index) => {
+        const saved = workoutEdits ? getMainEdit(row.id) : null;
+        const details = saved
+          ? Array.from({ length: saved.sets }, (_, i) => {
+              const planned = saved.sessionPlan?.details[i] ?? row.setDetails?.[i];
+              const override = saved.bySet?.[String(i)];
+              return {
+                weightKg: override ? override.w : planned ? planned.weightKg : saved.w,
+                reps: override?.reps ?? planned?.reps ?? saved.reps,
+              };
+            })
+          : row.setDetails;
+        const item = saved ? { ...row, sets: saved.sets, reps: details?.[0]?.reps ?? saved.reps,
+          weightKg: details?.length ? details[0].weightKg : saved.w, setDetails: details } : row;
         const isDone = done.has(item.id);
         const isSkipped = skipped.has(item.id);
         const kcal = Math.round(
@@ -642,6 +665,16 @@ export function TodayPlanList({
                   )}
                   onCancel={() => setEditingId(null)}
                   onSaved={(next) => {
+                    const previous = getMainEdit(item.id);
+                    const baseline = items.find(row => row.id === item.id) ?? item;
+                    const source = syncMainEdit({ ...baseline, rowId: item.id });
+                    setMainEdit(item.id, {
+                      ...source, ...previous, w: next.weightKg, reps: next.reps, sets: next.sets,
+                      bySet: {}, sessionPlan: { exerciseId: item.exerciseId,
+                        details: next.setDetails ?? Array.from({ length: next.sets }, () => ({
+                          weightKg: next.weightKg, reps: next.reps,
+                        })) },
+                    });
                     setOrder((prev) =>
                       prev.map((p) =>
                         p.id === item.id ? { ...p, ...next } : p,

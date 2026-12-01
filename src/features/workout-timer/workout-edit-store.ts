@@ -11,6 +11,7 @@
 import { seoulTodayYmd } from "@/features/workout-timer/timer-store";
 import { pickSetsDone } from "@/features/workout-timer/sets-done";
 import type { SetDetail } from "@/features/routine/set-details";
+import { useSyncExternalStore } from "react";
 
 export type MainEdit = {
   sourcePlan?: string;
@@ -45,6 +46,21 @@ type Store = {
 };
 
 const KEY = "heltch.workout.edits";
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+function snapshot() {
+  try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; }
+}
+export function useWorkoutEdits() {
+  return useSyncExternalStore(subscribe, snapshot, () => "");
+}
 
 function read(): Store {
   const today = seoulTodayYmd();
@@ -76,6 +92,7 @@ function write(s: Store) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
+    listeners.forEach(listener => listener());
   } catch {
     /* noop */
   }

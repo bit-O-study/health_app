@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Logo } from "@/features/brand/logo";
 import { AuthForm } from "@/features/auth/components/auth-form";
 import { safeRedirectPath } from "@/features/auth/oauth-redirect";
+import { authErrorMessage } from "@/features/auth/auth-error";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { destinationAfterLogin } from "@/features/auth/actions";
 
@@ -40,7 +41,7 @@ export default async function LoginPage({
           <Logo size={36} wordClassName="text-lg" />
         </Link>
         <h1 className="app-title px-1">내 루틴 시작하기</h1>
-        <AuthForm redirectTo={redirectTo} initialError={oauthError ?? null} />
+        <AuthForm redirectTo={redirectTo} initialError={oauthError ? authErrorMessage(oauthError) : null} />
         <Link href="/help" className="py-2 text-center text-sm text-muted underline">로그인 도움말·고객센터</Link>
       </main>
     </div>

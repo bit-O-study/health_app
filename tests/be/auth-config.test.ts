@@ -12,6 +12,8 @@ const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
  * 로컬: 개발 중 구글/카카오 로그인을 눌러볼 때 쓴다.
  */
 const CALLBACKS = [
+  "https://health.helthssu.co.kr/auth/callback",
+  "https://health.helthssu.co.kr/auth/callback?native=1&next=%2Froutine",
   "https://health-app-five-iota.vercel.app/auth/callback",
   "http://localhost:3000/auth/callback",
   "https://health-app-five-iota.vercel.app/auth/callback?native=1&next=%2Froutine",

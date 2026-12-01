@@ -2,11 +2,7 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/page-header";
 import { siteConfig } from "@/lib/seo";
-
-// ⚠️ 사용자(운영자)가 채워야 하는 값 — Play 콘솔 등록 전에 실제 정보로 교체하세요.
-const OPERATOR = "[회사/운영자명]";
-const CONTACT_EMAIL = "[문의 이메일]";
-const EFFECTIVE_DATE = "2026-09-30";
+import { CONTACT_EMAIL, OPERATOR, POLICY_EFFECTIVE_DATE as EFFECTIVE_DATE } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침",
@@ -17,7 +13,7 @@ export const metadata: Metadata = {
 /**
  * 개인정보처리방침 — Google Play(특히 Health Connect 건강데이터 사용) 제출에 필수.
  * 로그인 없이 접근 가능한 공개 URL(/privacy). Play 콘솔 '개인정보처리방침 URL' 에 등록.
- * ⚠️ 상단 OPERATOR/CONTACT_EMAIL 플레이스홀더를 실제 값으로 반드시 교체.
+ * ⚠️ 운영자·문의 이메일은 `src/lib/legal.ts` 에서 실제 값으로 반드시 교체.
  */
 export default function PrivacyPage() {
   return (
@@ -38,13 +34,24 @@ export default function PrivacyPage() {
       <Section title="1. 수집하는 개인정보 항목">
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <b>계정 정보</b>: 이메일 주소, 닉네임, (카카오 로그인 시) 카카오 계정 식별자.
+            <b>계정 정보</b>: 이메일 주소, 이름, 닉네임, (선택) 전화번호, (구글·카카오·Apple 로그인 시) 해당 계정
+            식별자와 이름.
           </li>
           <li>
             <b>건강·운동 데이터</b>: 걸음 수·체중·체성분(Android Health Connect 를 통해
             사용자가 허용한 경우에만 읽음), 운동 기록·루틴, 식단 기록, 체성분(인바디)
             기록, 수분 섭취 기록, 운동 전 컨디션(수면·근육통·피로)과 이용자가 입력한 통증
             부위, 사용자가 허용한 경우 Health Connect 로 내보내는 운동 세션.
+          </li>
+          <li>
+            <b>위치(선택)</b>: 야외 러닝을 시작하면 달린 경로와 거리를 기록하기 위해 위치를 수집합니다. 기록 중에는
+            화면이 꺼져 있어도 알림을 띄운 채 수집하며, 기록을 멈추면 수집도 멈춥니다.
+          </li>
+          <li>
+            <b>기타 건강 정보(선택)</b>: 허용한 경우의 심박수·수면·운동 기록, 이용자가 직접 입력한 생리 기록.
+          </li>
+          <li>
+            <b>알림</b>: 알림을 켠 경우 기기의 푸시 토큰.
           </li>
           <li>
             <b>이미지</b>: 이용자가 촬영/업로드한 식단 사진, 운동 자세 영상, 인바디 결과지
@@ -101,10 +108,16 @@ export default function PrivacyPage() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <b>Supabase</b> — 데이터베이스·인증·파일 저장(회원/기록/이미지 저장).
+            데이터베이스·인증·파일은 운영자가 직접 운영하는 서버에 저장합니다.
           </li>
           <li>
-            <b>Vercel</b> — 애플리케이션 호스팅 및 로그.
+            <b>Cloudflare</b>(국외) — 접속 중계와 보안. 접속 정보와 전송 데이터가 경유합니다.
+          </li>
+          <li>
+            <b>Google / Apple</b>(국외) — 소셜 로그인, 앱 결제, 푸시 알림 전달(이용 시).
+          </li>
+          <li>
+            <b>Resend / Google Gmail</b>(국외) — 인증번호 등 안내 메일 발송.
           </li>
           <li>
             <b>Kakao</b> — 카카오 로그인 및 공유 기능(이용 시).

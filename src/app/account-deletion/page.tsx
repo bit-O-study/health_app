@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/page-header";
 import { siteConfig } from "@/lib/seo";
-
-// ⚠️ Play 콘솔 등록 전에 실제 문의 이메일로 교체하세요.
-const CONTACT_EMAIL = "[문의 이메일]";
+import { CONTACT_EMAIL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "계정 삭제 안내",
@@ -15,7 +13,7 @@ export const metadata: Metadata = {
 /**
  * 계정/데이터 삭제 안내 — Google Play '데이터 삭제' 정책상 앱 밖에서 접근 가능한 공개 URL 필요.
  * Play 콘솔의 '앱 콘텐츠 → 데이터 삭제' 에 이 URL(/account-deletion)을 등록.
- * ⚠️ CONTACT_EMAIL 플레이스홀더를 실제 값으로 교체.
+ * ⚠️ 문의 이메일은 `src/lib/legal.ts` 에서 실제 값으로 교체.
  */
 export default function AccountDeletionPage() {
   // 공개 안내 페이지(Play 정책) — 앱 밖에서도 열리므로 뒤로 버튼은 두지 않는다.

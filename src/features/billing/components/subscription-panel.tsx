@@ -23,7 +23,7 @@ import { MembershipCard } from "@/features/billing/components/membership-card";
  * 흐름: 앱이 결제창을 띄워 **구매 토큰만** 받아 오고 → 서버가 구글에 물어 확인한 뒤
  * 권한을 준다. 화면은 토큰을 해석하지 않는다.
  */
-export function SubscriptionPanel({ initial }: { initial: BillingStatus }) {
+export function SubscriptionPanel({ initial, ios = false }: { initial: BillingStatus; ios?: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function SubscriptionPanel({ initial }: { initial: BillingStatus }) {
   return (
     <div className="space-y-4">
       {/* 배민클럽처럼 — 가입 전엔 무료·첫 달 무료, 가입 후엔 멤버십 카드(다음 결제·받은 혜택·해지). */}
-      <MembershipCard status={status} />
+      {ios ? null : <MembershipCard status={status} />}
 
       {/*
         🔴 무엇을 사는지 **여기서** 보여 준다. 값을 모르는 걸 누가 결제하지 않는다.
@@ -66,7 +66,7 @@ export function SubscriptionPanel({ initial }: { initial: BillingStatus }) {
             key={id}
             id={id}
             active={status.plan === id}
-            canBuy={status.ready && status.personalPlan === "free" && PLANS[id].onSale}
+            canBuy={!ios && status.ready && status.personalPlan === "free" && PLANS[id].onSale}
             pending={pending}
             extra={
               // 상담함은 구독한 사람에게만 — 구독 전엔 버튼이 없다(누를 수 없는 버튼을 켜 두지 않는다).
@@ -99,7 +99,7 @@ export function SubscriptionPanel({ initial }: { initial: BillingStatus }) {
             <span className="tabular-nums">월 {PLANS.basic.priceKrw.toLocaleString("ko-KR")}원 · 오픈 준비 중</span>
           </p>
         ) : null}
-        {status.personalPlan !== "free" ? (
+        {!ios && status.personalPlan !== "free" ? (
           <p className="px-1 text-xs text-zinc-500 dark:text-zinc-400">
             요금제를 바꾸려면 구글 플레이 구독 관리에서 지금 구독을 해지한 뒤 다시 골라 주세요.
           </p>
@@ -141,7 +141,12 @@ export function SubscriptionPanel({ initial }: { initial: BillingStatus }) {
       </section>
       ) : null}
 
-      {!status.ready ? (
+      {ios ? (
+        // 애플 인앱결제를 붙이기 전까지 iOS 앱에서는 팔지 않는다. 다른 결제처도 안내하지 않는다.
+        <p data-testid="subscription-ios" className="app-card p-3 text-sm text-muted">
+          앱에서는 지금 구독을 신청할 수 없어요.
+        </p>
+      ) : !status.ready ? (
         // 설정이 안 된 걸 오류처럼 보여주면 사용자가 자기 잘못인 줄 안다.
         <p
           data-testid="subscription-not-ready"
@@ -173,7 +178,9 @@ export function SubscriptionPanel({ initial }: { initial: BillingStatus }) {
       ) : null}
 
       <p className="px-1 text-xs text-zinc-400 dark:text-zinc-500">
-        결제·해지·환불은 구글 플레이에서 관리해요.
+        {ios ? null : "결제·해지·환불은 구글 플레이에서 관리해요. "}
+        <Link href="/terms" className="underline">이용약관</Link> ·{" "}
+        <Link href="/privacy" className="underline">개인정보처리방침</Link>
       </p>
     </div>
   );

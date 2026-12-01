@@ -7,6 +7,7 @@ import { Loader2, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
+import { authErrorMessage } from "@/features/auth/auth-error";
 import { useHydrated } from "@/lib/use-hydrated";
 import {
   Err,
@@ -23,6 +24,11 @@ import { withPrefilled } from "@/lib/forms/prefilled";
 import { usePrefilledInputs } from "@/lib/forms/use-prefilled-inputs";
 
 type Mode = "login" | "signup";
+type Provider = "google" | "kakao" | "apple";
+
+// Apple 개발자 설정과 인증 서버의 apple 공급자를 켠 뒤에만 "1" 로 빌드한다.
+const APPLE_LOGIN = process.env.NEXT_PUBLIC_APPLE_LOGIN === "1";
+const PROVIDER_NAME: Record<Provider, string> = { google: "구글", kakao: "카카오", apple: "Apple" };
 
 export function AuthForm({
   redirectTo,
@@ -42,7 +48,7 @@ export function AuthForm({
   const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<"google" | "kakao" | null>(
+  const [oauthLoading, setOauthLoading] = useState<Provider | null>(
     null,
   );
   const formRef = useRef<HTMLFormElement>(null);
@@ -138,7 +144,7 @@ export function AuthForm({
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        setError(authErrorMessage(signUpError.message));
         // 아직 로그인 전이라 지금은 못 보낸다 — 기기에 담아 뒀다가 다음 로그인 때 나간다.
         reportAppEvent("auth_failure", {
           message: `가입 실패: ${signUpError.message}`,
@@ -171,11 +177,7 @@ export function AuthForm({
     });
 
     if (signInError) {
-      setError(
-        signInError.message === "Invalid login credentials"
-          ? "이메일 또는 비밀번호가 올바르지 않습니다."
-          : signInError.message,
-      );
+      setError(authErrorMessage(signInError.message));
       // 비밀번호 오타(Invalid login credentials)는 사용자 실수라 남기지 않는다.
       // 설정 오류·서버 장애처럼 **우리가 고쳐야 하는** 실패만 관측 대상이다.
       if (signInError.message !== "Invalid login credentials") {
@@ -196,8 +198,8 @@ export function AuthForm({
     }
   }
 
-  /** 구글/카카오 로그인 — Supabase 가 provider 인증 페이지로 리다이렉트시킨다. */
-  async function handleOAuth(provider: "google" | "kakao") {
+  /** 구글/카카오/애플 로그인 — Supabase 가 provider 인증 페이지로 리다이렉트시킨다. */
+  async function handleOAuth(provider: Provider) {
     setError(null);
     setNotice(null);
     setOauthLoading(provider);
@@ -218,9 +220,9 @@ export function AuthForm({
       },
     });
     if (oauthError) {
-      setError(oauthError.message);
+      setError(authErrorMessage(oauthError.message));
       reportAppEvent("auth_failure", {
-        message: `${provider} 로그인 실패: ${oauthError.message}`,
+        message: `${PROVIDER_NAME[provider]} 로그인 실패: ${oauthError.message}`,
       });
       setOauthLoading(null);
     }
@@ -354,6 +356,17 @@ export function AuthForm({
       </div>
 
       <div className="space-y-2">
+        {APPLE_LOGIN ? (
+          <button
+            type="button"
+            disabled={oauthLoading !== null}
+            onClick={() => handleOAuth("apple")}
+            className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-black text-base font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black"
+          >
+            {oauthLoading === "apple" ? <Loader2 aria-hidden="true" className="animate-spin" size={17} /> : <AppleIcon />}
+            Apple로 계속하기
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={oauthLoading !== null}
@@ -383,6 +396,12 @@ export function AuthForm({
         </button>
       </div>
 
+      <p className="mt-3 text-center text-xs text-muted">
+        가입하거나 계속하면{" "}
+        <Link href="/terms" className="underline">이용약관</Link>과{" "}
+        <Link href="/privacy" className="underline">개인정보처리방침</Link>에 동의하게 됩니다.
+      </p>
+
       {mode === "login" ? (
         <div className="mt-3 flex items-center justify-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
           <Link href="/find-id" className="px-1 py-2 transition active:opacity-60">
@@ -399,6 +418,14 @@ export function AuthForm({
     </fieldset>
     {(isSubmitting && mode === "login") || oauthLoading ? <LoginProgress /> : null}
     </>
+  );
+}
+
+function AppleIcon() {
+  return (
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16.37 12.7c.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.18-1.54 2.67-.39 6.62 1.1 8.79.73 1.06 1.6 2.25 2.74 2.21 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.7.71 2.87.69 1.19-.02 1.94-1.08 2.66-2.15.84-1.23 1.19-2.42 1.2-2.48-.02-.01-2.28-.88-2.3-3.53ZM14.2 6.23c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.56-1.22Z" />
+    </svg>
   );
 }
 

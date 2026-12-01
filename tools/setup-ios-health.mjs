@@ -5,6 +5,9 @@ if (!existsSync(plist)) throw new Error("Run pnpm exec cap add ios first (Node 2
 let text = readFileSync(plist, "utf8");
 const descriptions = {
   NSHealthShareUsageDescription: "워치의 걸음, 심박, 운동 기록을 불러와 활동량을 확인합니다. 선택한 항목만 읽습니다.",
+  NSCameraUsageDescription: "식단·인바디 사진 촬영과 카메라 운동 횟수 세기에 사용합니다.",
+  NSPhotoLibraryUsageDescription: "식단·인바디·몸 사진을 선택해 올릴 때 사용합니다.",
+  NSLocationWhenInUseUsageDescription: "야외 러닝의 경로와 거리를 기록할 때 위치를 사용합니다.",
 };
 for (const [key, value] of Object.entries(descriptions)) {
   if (!text.includes("<key>" + key + "</key>")) text = text.replace("</dict>", "<key>" + key + "</key><string>" + value + "</string>\n</dict>");

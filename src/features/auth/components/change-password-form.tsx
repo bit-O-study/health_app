@@ -3,6 +3,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 
+import { authErrorMessage } from "@/features/auth/auth-error";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { clearMustChangePasswordAction } from "@/features/auth/actions";
 import { withPrefilled } from "@/lib/forms/prefilled";
@@ -58,7 +59,7 @@ export function ChangePasswordForm({ redirectTo }: { redirectTo: string }) {
       setError(
         updErr.message.includes("should be different")
           ? "임시 비밀번호와 다른 새 비밀번호를 입력해 주세요."
-          : updErr.message,
+          : authErrorMessage(updErr.message),
       );
       setIsSubmitting(false);
       return;

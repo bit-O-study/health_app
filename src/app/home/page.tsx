@@ -7,6 +7,7 @@ import { WeeklyTrainingSummary } from "@/features/routine/components/weekly-trai
 import { redirect } from "next/navigation";
 
 import { PromoBanner } from "@/features/cross-promo/promo-banner";
+import { requestStorePlatform } from "@/lib/platform/store-platform.server";
 import { NotificationBell } from "@/features/notifications/notification-center";
 import { PermissionNudge } from "@/features/notifications/components/permission-nudge";
 import { getCurrentUser } from "@/lib/supabase/server";
@@ -75,7 +76,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
         {/* 광고 배너는 맨 위 사진 배너 그대로(사용자 요청으로 원상복구, 2026-09-15). */}
         {/* 라이트(990원) 혜택 — 홈 홍보 배너 없음(2026-10-02). fitAccess.full = 라이트 이상. */}
-        {fitAccess.full ? null : <PromoBanner />}
+        {/* 스토어 앱에서는 광고를 빼고 웹에서만(2026-12-01 심사 대비). */}
+        {fitAccess.full || (await requestStorePlatform()) ? null : <PromoBanner />}
         <div className="empty:hidden [&>div]:rounded-3xl [&>div]:border [&>div]:border-line [&>div]:bg-white [&>div]:px-4 [&>div]:py-1.5 dark:[&>div]:bg-white/[0.06]">
           <PermissionNudge />
         </div>

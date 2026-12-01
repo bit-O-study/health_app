@@ -77,7 +77,7 @@ test("★ 공급자 인증이 실패하면 /login 에서 이유를 보여준다"
   });
 
   await expect(page).toHaveURL(/\/login\?error=access_denied/);
-  await expect(page.getByText("access_denied")).toBeVisible();
+  await expect(page.getByText("로그인을 취소했어요.")).toBeVisible();
 });
 
 test("앱 콜백은 자동 복귀가 막혀도 수동 복귀 링크를 보여준다", async ({ page }) => {

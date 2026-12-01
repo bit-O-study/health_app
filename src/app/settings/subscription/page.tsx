@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getBillingStatusAction } from "@/features/billing/actions";
 import { SubscriptionPanel } from "@/features/billing/components/subscription-panel";
+import { requestStorePlatform } from "@/lib/platform/store-platform.server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function SubscriptionPage() {
     <div className="app-page">
       <PageHeader title="구독" back="설정" />
       <main className="app-container">
-        <SubscriptionPanel initial={status} />
+        <SubscriptionPanel initial={status} ios={(await requestStorePlatform()) === "ios"} />
       </main>
     </div>
   );

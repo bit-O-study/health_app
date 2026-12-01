@@ -96,6 +96,8 @@ export default async function SettingsPage() {
     // AI 가 닫혀 있는 동안(AI_OPEN=false)엔 동의할 AI 가 없다 — 줄을 숨긴다.
     ...(AI_OPEN ? [{ href: "/settings/ai", title: "AI 이용 동의", icon: ShieldCheck }] : []),
     { href: "/settings/export", title: "내 데이터 내보내기", icon: Download },
+    { href: "/terms", title: "이용약관", icon: ClipboardList },
+    { href: "/privacy", title: "개인정보처리방침", icon: ShieldCheck },
   ];
 
   return (

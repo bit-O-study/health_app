@@ -1,11 +1,12 @@
 ﻿import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { CONTACT_EMAIL } from "@/lib/legal";
 
 // 박스(카드) 없이 구분선 + 제목 굵기로 묶고, 링크는 48px 높이 한 줄 행으로 둔다.
 const rowCls = "flex min-h-12 items-center border-t border-line px-1 font-medium text-brand";
 
 export default function HelpPage() {
-  const email = process.env.SUPPORT_CONTACT_EMAIL;
+  const email = process.env.SUPPORT_CONTACT_EMAIL || CONTACT_EMAIL;
   return (
     <div className="app-page">
       <PageHeader title="로그인 도움말" back />

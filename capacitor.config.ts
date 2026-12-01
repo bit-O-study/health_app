@@ -9,7 +9,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  *   CAP_SERVER_URL=http://192.168.x.x:3000  (이때만 server.cleartext=true 로 임시 변경)
  */
 const SERVER_URL =
-  process.env.CAP_SERVER_URL || "https://health-app-five-iota.vercel.app";
+  process.env.CAP_SERVER_URL || "https://health.helthssu.co.kr";
 
 const config: CapacitorConfig = {
   appId: "app.helssu.twa",
@@ -34,7 +34,7 @@ const config: CapacitorConfig = {
     // 운영 URL 은 https 라 cleartext 불필요. 로컬 IP(http) 테스트 시에만 true 로.
     cleartext: false,
     // 관리자는 통합 관리자 콘솔(별도 도메인)로 이동한다 — WebView 안에서 열리도록 허용.
-    allowNavigation: ["heltch-admin.vercel.app"],
+    allowNavigation: ["admin.helthssu.co.kr"],
   },
 };
 

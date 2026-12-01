@@ -58,7 +58,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="health-app-five-iota.vercel.app"
+                    android:host="health.helthssu.co.kr"
                     android:pathPrefix="/auth/callback" />
             </intent-filter>
 
@@ -125,8 +125,8 @@
     <!-- 야외 런닝(GPS) — WebView geolocation 권한 프롬프트에 필요. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- 백그라운드 러닝 — 앱이 뒤로 가도 GPS 추적 유지(포그라운드 서비스 + 백그라운드 위치). -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- 백그라운드 러닝 — 알림이 떠 있는 포그라운드 서비스로만 추적한다.
+         ACCESS_BACKGROUND_LOCATION 은 쓰지 않는다(Play 별도 심사 대상, 2026-12-01 제거). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- 내 데이터 내보내기(CSV/JSON) 저장 — Android 10(API 29)부터는 공용 다운로드 폴더에

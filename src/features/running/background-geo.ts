@@ -64,7 +64,7 @@ export async function startGeoWatch(
         (location, error) => {
           if (error) {
             if (error.code === "NOT_AUTHORIZED") {
-              onError("denied", "위치 권한이 필요해요. 항상 허용으로 설정해 주세요.");
+              onError("denied", "위치 권한이 필요해요. 앱 사용 중 허용으로 설정해 주세요.");
             } else {
               onError("other", error.message ?? "위치 오류");
             }

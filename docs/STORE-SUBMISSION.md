@@ -8,6 +8,10 @@
 
 ## Google Play — 순서대로
 
+### 서버 — 삭제 예약 등록 (2027-01-01 전)
+- [ ] 서버에서 `tools/ops/register-purge-task.ps1` 실행(작업 `BitO-Cron-purge-withdrawn`, 매일 12:00 서버 시각)
+- [ ] `/api/cron/purge-withdrawn?dryRun=1` 을 `Authorization: Bearer <CRON_SECRET>` 로 불러 200 확인. 첫 대상이 생기는 2027-01-01 뒤에 대상 수와 `purge-withdrawn.log` 를 한 번 더 확인(파일 삭제는 운영에서 아직 실행해 본 적 없음)
+
 ### 사람이 해야 하는 것
 - [ ] 서명 키 백업(위)
 - [ ] 휴대폰: 화면을 끈 상태로 야외 러닝이 기록되는지 확인(백그라운드 위치 권한을 뺐다)
@@ -39,7 +43,7 @@ cd android; .\gradlew.bat --no-daemon bundleRelease
 
 - 게시물 신고는 **24시간 안에** 확인한다(약관에 약속함).
 - 문의 메일(bitoStudy@gmail.com)을 확인한다. 삭제·복구 요청이 이리로 온다.
-- 탈퇴 계정은 30일 뒤 자동 영구 삭제(2026-12-02 이후 탈퇴자). 서버 작업 `BitO-Cron-purge-withdrawn`, 기록은 `C:\services\Bit-O\cron\purge-withdrawn.log`.
+- 탈퇴 계정 30일 뒤 영구 삭제: 앱에는 배포됐지만 **서버 예약은 아직 등록하지 않았다**(아래). 등록 전에는 아무것도 지워지지 않는데, 화면·약관에는 30일 뒤 삭제한다고 안내하므로 **2027-01-01 전에 등록**해야 한다.
 - 2026-12-02 이전 탈퇴자는 자동 삭제하지 않는다. 요청이 오면 직접 지운다.
 
 ## App Store — 아직 시작 전

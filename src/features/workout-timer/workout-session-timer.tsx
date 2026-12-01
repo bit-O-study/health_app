@@ -679,11 +679,11 @@ export function WorkoutSessionTimer({
             <button
               type="button"
               aria-label="운동시간 초기화"
+              title="운동시간 초기화"
               onClick={() => setResetAsk(true)}
-              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15"
+              className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand after:absolute after:-inset-2 after:content-['']"
             >
               <RotateCcw aria-hidden="true" size={13} />
-              시간 초기화
             </button>
           </>
         }
@@ -735,10 +735,9 @@ export function WorkoutSessionTimer({
             aria-label="운동시간 초기화"
             title="운동시간 초기화"
             onClick={() => setResetAsk(true)}
-            className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-semibold text-brand transition hover:bg-brand-soft"
+            className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-brand-soft hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand after:absolute after:-inset-2 after:content-['']"
           >
             <RotateCcw aria-hidden="true" size={14} />
-            초기화
           </button>
           <button
             type="button"

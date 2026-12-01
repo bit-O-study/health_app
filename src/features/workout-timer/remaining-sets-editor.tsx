@@ -43,8 +43,8 @@ export function RemainingSetsEditor({ getRemaining, completed, onApply }: {
 
   return <>
     <button type="button" onClick={openEditor}
-      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 px-3.5 text-sm font-medium text-zinc-100">
-      <Pencil size={14} aria-hidden="true" /> 남은 세트 편집
+      className="mt-2 inline-flex h-9 items-center gap-1.5 self-start rounded-full bg-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+      <Pencil size={13} aria-hidden="true" /> 남은 세트 편집
     </button>
     <dialog ref={dialog} aria-label="남은 세트 편집" onPointerDown={event => event.stopPropagation()}
       onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}

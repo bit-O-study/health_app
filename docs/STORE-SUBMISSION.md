@@ -25,7 +25,8 @@
 
 ### Google Play
 - [ ] 실기기: 화면을 끈 상태의 야외 러닝 기록(백그라운드 위치 권한 제거 후)
-- [ ] 서명한 AAB, versionCode 를 배포 이력보다 높게 (target API 36 은 충족)
+- [ ] 서명한 AAB: 1.0.11(12) 서명 전 빌드는 성공. 업로드 키 파일을 `HELSSU_KEYSTORE_PROPERTIES` 로 알려 주고 `gradlew bundleRelease`. `assetlinks.json` 지문(66:D3:…)의 키가 있는지 먼저 확인. target API 36 충족
+- [ ] 입력 초안: `STORE-LISTING.md`
 - [ ] 콘솔: 데이터 보안 양식, Health Connect 신고, 계정 삭제 URL `/account-deletion`, 방침 URL `/privacy`
 - [ ] 구독 상품·서비스 계정(`PLAY-BILLING-SETUP.md`)
 

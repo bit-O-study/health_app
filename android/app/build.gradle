@@ -7,8 +7,8 @@ android {
         applicationId "app.helssu.twa"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 8
-        versionName "1.0.7"
+        versionCode 12
+        versionName "1.0.11"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +16,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // 업로드 서명 키는 저장소 밖에 둔다. HELSSU_KEYSTORE_PROPERTIES 가 가리키는 파일
+    // (storeFile, storePassword, keyAlias, keyPassword)이 있을 때만 release 에 서명한다.
+    def keyFile = System.getenv("HELSSU_KEYSTORE_PROPERTIES")
+    if (keyFile && file(keyFile).exists()) {
+        def key = new Properties()
+        file(keyFile).withInputStream { key.load(it) }
+        signingConfigs {
+            upload {
+                storeFile file(key.storeFile)
+                storePassword key.storePassword
+                keyAlias key.keyAlias
+                keyPassword key.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signingConfigs.findByName("upload")) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

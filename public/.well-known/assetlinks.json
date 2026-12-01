@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "app.helssu.twa",
       "sha256_cert_fingerprints": [
-        "66:D3:46:C5:95:AC:A1:4A:4E:7E:02:3A:0B:74:96:63:CB:B5:AB:DB:4F:69:3A:49:CA:13:B7:86:D2:C1:58:D2"
+        "66:D3:46:C5:95:AC:A1:4A:4E:7E:02:3A:0B:74:96:63:CB:B5:AB:DB:4F:69:3A:49:CA:13:B7:86:D2:C1:58:D2",
+        "E9:4C:C7:11:4D:E4:34:E8:B2:51:3F:17:9D:D3:8E:8E:B1:AD:74:77:92:23:FC:E5:56:E8:ED:D6:B4:F9:44:F3"
       ]
     }
   }

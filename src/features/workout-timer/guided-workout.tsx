@@ -77,6 +77,7 @@ import { PostureAnalyzer } from "@/features/coach/components/posture-analyzer";
 import { TeachingComposeModal } from "@/features/teaching/components/teaching-compose";
 import {
   getMainEdit,
+  syncMainEdit,
   type MainEdit,
   setMainEdit,
   getCondEdit,
@@ -622,9 +623,29 @@ export function GuidedOverlay({
    */
   const [sessionItems, setSessionItems] = useState(() => items.map(it => {
     if (it.kind !== "main") return it;
-    const plan = getMainEdit(it.rowId)?.sessionPlan;
+    const plan = syncMainEdit(it).sessionPlan;
     return plan && plan.exerciseId === it.exerciseId ? withSessionPlan(it, plan.details) : it;
   }));
+  const previousItems = useRef(items);
+  useEffect(() => {
+    const previous = previousItems.current;
+    previousItems.current = items;
+    const changes = new Map<string, GuidedItem>();
+    for (const incoming of items) {
+      if (incoming.kind !== "main") continue;
+      const before = previous.find(row => row.rowId === incoming.rowId);
+      if (!before || before.kind !== "main") continue;
+      const values = (row: typeof incoming) => JSON.stringify([
+        row.exerciseId, row.sets, row.reps, row.weightKg, row.setDetails ?? null,
+      ]);
+      if (values(before) === values(incoming)) continue;
+      syncMainEdit(incoming);
+      changes.set(incoming.rowId, incoming);
+    }
+    if (changes.size > 0) {
+      setSessionItems(current => current.map(row => changes.get(row.rowId) ?? row));
+    }
+  }, [items]);
   // 개인 신기록(무료, 2026-09-30) — 오늘 전까지 운동별 최고 예상 1RM. 세트를 끝낼 때 넘으면 축하.
   const [bests, setBests] = useState<Record<string, number>>({});
   const [prToast, setPrToast] = useState<string | null>(null);

@@ -13,6 +13,7 @@ import { pickSetsDone } from "@/features/workout-timer/sets-done";
 import type { SetDetail } from "@/features/routine/set-details";
 
 export type MainEdit = {
+  sourcePlan?: string;
   sessionPlan?: { exerciseId: string; details: SetDetail[] };
   w: number | null;
   reps: number;
@@ -88,6 +89,22 @@ export function setMainEdit(rowId: string, e: MainEdit) {
   const s = read();
   s.main[rowId] = e;
   write(s);
+}
+
+/** 바깥 편집에서 바뀐 계획을 운동모드의 당일 초안보다 우선한다. */
+export function syncMainEdit(plan: {
+  rowId: string; exerciseId: string; sets: number; reps: number;
+  weightKg: number | null; setDetails?: SetDetail[] | null;
+}): MainEdit {
+  const sourcePlan = JSON.stringify([plan.exerciseId, plan.sets, plan.reps, plan.weightKg, plan.setDetails ?? null]);
+  const saved = getMainEdit(plan.rowId);
+  if (saved?.sourcePlan === sourcePlan) return saved;
+  const next: MainEdit = {
+    sourcePlan, w: plan.weightKg, reps: plan.reps, sets: plan.sets,
+    doneSets: saved?.doneSets,
+  };
+  setMainEdit(plan.rowId, next);
+  return next;
 }
 
 export function getCondEdit(rowId: string): CondEdit | null {

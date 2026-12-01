@@ -134,11 +134,15 @@ export function TodayPlanList({
   const rest = useRestTimer();
   const [order, setOrder] = useState(items);
   const workoutEdits = useWorkoutEdits();
-  useEffect(() => {
+  const [previousPlan, setPreviousPlan] = useState(items);
+  if (previousPlan !== items) {
+    setPreviousPlan(items);
     setOrder(current => current.map(row => {
       const incoming = items.find(item => item.id === row.id);
       return incoming ? { ...row, ...incoming } : row;
     }));
+  }
+  useEffect(() => {
     for (const item of items) {
       syncMainEdit({ ...item, rowId: item.id });
     }

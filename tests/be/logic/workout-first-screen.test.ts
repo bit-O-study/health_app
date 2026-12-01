@@ -16,9 +16,9 @@ describe("운동 중 첫 화면에 무게·횟수가 보인다", () => {
   it("영상은 화면 높이의 18% 까지", () => {
     expect(read("src/features/exercises/components/media-embed.tsx")).toContain('compact ? "min(18dvh, 9.5rem)"');
   });
-  it("메모·지난 기록·남은 세트 편집은 무게 칸 아래", () => {
+  it("세트 편집은 무게 칸 위에서 열고 지난 기록은 무게 칸 아래에 둔다", () => {
     const weight = at('label="무게"');
     expect(at('data-testid="workout-history-open"')).toBeGreaterThan(weight);
-    expect(at("<RemainingSetsEditor key=")).toBeGreaterThan(weight);
+    expect(at("<RemainingSetsEditor key=")).toBeLessThan(weight);
   });
 });

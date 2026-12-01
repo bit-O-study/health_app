@@ -1747,6 +1747,30 @@ export function GuidedOverlay({
           </div>
 
           <div className="flex w-full max-w-lg flex-col items-center px-5">
+            <div className="flex w-full justify-end pt-2">
+            {item.kind === "main" && !timed && !working && initializedRowId === item.rowId && setsDone < effSets && (
+              <RemainingSetsEditor key={item.rowId + ":" + setsDone} completed={setsDone}
+                getRemaining={() => Array.from({ length: effSets - setsDone }, (_, i) => {
+                  const value = valueOfSet(item, setsDone + i);
+                  return { weightKg: value.w, reps: value.reps };
+                })}
+                onApply={(remaining) => {
+                  const stored = storedEdit(item);
+                  const prefix = Array.from({ length: setsDone }, (_, i) => {
+                    const v = valueOfSet(item, i);
+                    return { weightKg: v.w, reps: v.reps };
+                  });
+                  const details = replaceRemainingSets(prefix, setsDone, stored.doneSets ?? [], remaining);
+                  setMainEdit(item.rowId, { ...stored, w: remaining[0].weightKg, reps: remaining[0].reps,
+                    sets: details.length, bySet: {}, sessionPlan: { exerciseId: item.exerciseId, details } });
+                  setEditW(remaining[0].weightKg);
+                  setEditReps(remaining[0].reps);
+                  setEditSets(details.length);
+                  setSessionItems(rows => rows.map(row => row.rowId === item.rowId ? withSessionPlan(item, details) : row));
+                }} />
+            )}
+
+            </div>
             {/* 처음 하는 운동 — 첫 세트 전에만 '준비 3가지'(한 줄 코치 2단계). 해 본 운동은 한 줄 자막만. */}
             {showIntro && item.kind === "main" && item.intro ? (
               <IntroCard steps={item.intro} onReady={() => markIntroSeen(item.exerciseId)} />
@@ -1953,27 +1977,6 @@ export function GuidedOverlay({
                 </button>
               ) : null}
             </div>
-            {item.kind === "main" && !timed && !working && !resting && initializedRowId === item.rowId && setsDone < effSets && (
-              <RemainingSetsEditor key={item.rowId + ":" + setsDone} completed={setsDone}
-                getRemaining={() => Array.from({ length: effSets - setsDone }, (_, i) => {
-                  const value = valueOfSet(item, setsDone + i);
-                  return { weightKg: value.w, reps: value.reps };
-                })}
-                onApply={(remaining) => {
-                  const stored = storedEdit(item);
-                  const prefix = Array.from({ length: setsDone }, (_, i) => {
-                    const v = valueOfSet(item, i);
-                    return { weightKg: v.w, reps: v.reps };
-                  });
-                  const details = replaceRemainingSets(prefix, setsDone, stored.doneSets ?? [], remaining);
-                  setMainEdit(item.rowId, { ...stored, w: remaining[0].weightKg, reps: remaining[0].reps,
-                    sets: details.length, bySet: {}, sessionPlan: { exerciseId: item.exerciseId, details } });
-                  setEditW(remaining[0].weightKg);
-                  setEditReps(remaining[0].reps);
-                  setEditSets(details.length);
-                  setSessionItems(rows => rows.map(row => row.rowId === item.rowId ? withSessionPlan(item, details) : row));
-                }} />
-            )}
 
             {/* 무게 보조 줄 — 바벨·원판·기구는 2.5kg 미세 조정, 덤벨 2개는 양손 합계의 한 손 무게. */}
             {item.kind === "main" && !timed ? (

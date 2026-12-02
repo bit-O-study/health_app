@@ -98,6 +98,7 @@ export default async function SettingsPage() {
     { href: "/settings/export", title: "내 데이터 내보내기", icon: Download },
     { href: "/terms", title: "이용약관", icon: ClipboardList },
     { href: "/privacy", title: "개인정보처리방침", icon: ShieldCheck },
+    { href: "/licenses", title: "오픈소스 라이선스", icon: ClipboardList },
   ];
 
   return (

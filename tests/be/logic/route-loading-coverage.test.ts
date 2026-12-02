@@ -16,7 +16,7 @@ const APP = join(process.cwd(), "src", "app");
  * 로딩 표시가 필요 없는 화면 — 서버 조회가 없어 즉시 그려진다.
  * 여기에 새로 넣을 땐 **정말 await 이 없는지** 확인하고 넣는다.
  */
-const STATIC_ROUTES = new Set(["/privacy", "/account-deletion", "/terms"]);
+const STATIC_ROUTES = new Set(["/privacy", "/account-deletion", "/terms", "/licenses"]);
 
 /** 루트(`/`)는 로그인 여부만 보고 리다이렉트한다 — 여기에 loading 을 두면 모든 하위로 번진다. */
 const ROOT = "/";

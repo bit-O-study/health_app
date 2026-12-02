@@ -45,6 +45,9 @@ import {
   endActiveSessionAction,
 } from "@/features/workout-timer/active-state-actions";
 import { writeWorkoutSession } from "@/features/health/workout-write";
+import { getWorkoutEffectAction } from "@/features/routine/workout-effect-actions";
+import type { WorkoutEffectData } from "@/features/workout-effect/types";
+import { WorkoutCompleteEffect } from "@/features/workout-effect/components/workout-complete-effect";
 
 // 가이드 오버레이(일러스트/플립북 등 ~1.5k줄)는 "운동 시작" 탭 전까지 필요 없으므로
 // 동적 로드해 홈 화면 초기 번들에서 제외한다.
@@ -123,7 +126,20 @@ function LiveElapsed({
  * - 자정 롤오버: forDate 와 오늘이 다르면 자동으로 어제 분 저장 + 새 세션 시작
  *   (사용자가 자정 넘긴 후 앱을 켜도 어제분이 캘린더에 정확히 기록됨)
  */
-export function WorkoutSessionTimer({
+type TimerBodyProps = Parameters<typeof WorkoutSessionTimerBody>[0];
+
+/** 운동 타이머 + 운동을 다 마치면 부위별 점수 연출(전체 화면)을 띄운다. */
+export function WorkoutSessionTimer(props: Omit<TimerBodyProps, "onWorkoutDone">) {
+  const [effect, setEffect] = useState<WorkoutEffectData | null>(null);
+  return (
+    <>
+      <WorkoutSessionTimerBody {...props} onWorkoutDone={setEffect} />
+      {effect ? <WorkoutCompleteEffect data={effect} onClose={() => setEffect(null)} /> : null}
+    </>
+  );
+}
+
+function WorkoutSessionTimerBody({
   queueItems = [],
   doneOrSkippedIds = [],
   hideVideos = false,
@@ -131,7 +147,10 @@ export function WorkoutSessionTimer({
   lockWeightReps = false,
   postureEnabled = false,
   weightSteps = {},
+  onWorkoutDone,
 }: {
+  /** 운동을 끝까지 마쳤을 때 오늘의 부위별 점수를 알린다(연출용). */
+  onWorkoutDone?: (data: WorkoutEffectData) => void;
   /** 워밍업·본운동·마무리 '모든' 항목(완료/스킵 포함). 필터는 아래에서. */
   queueItems?: GuidedItem[];
   /** 서버 기준 완료/스킵된 row id. 로컬 오버라이드가 없으면 이걸로 큐에서 제외. */
@@ -499,10 +518,15 @@ export function WorkoutSessionTimer({
 
   /** 가이드 완주(마지막 항목까지 처리) 시 자동 종료(기록). */
   async function handleGuidedAllComplete() {
+    const current = stateRef.current;
+    const minutes = current ? elapsedMs(current) / 60_000 : 0;
     const ended = await endSession();
     if (ended) {
       setSessionFinished(true);
       setGuided(false);
+      void getWorkoutEffectAction(minutes).then((data) => {
+        if (data) onWorkoutDone?.(data);
+      });
     }
     return ended;
   }

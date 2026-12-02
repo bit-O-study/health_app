@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { Pause } from "lucide-react";
 
 import {
   runIntensityFromBounce,
@@ -20,7 +21,7 @@ import {
 import { saveFinishedRun, type RunSaveOutcome, type RunSaveResult } from "@/features/running/run-save";
 import { RunFinishSummary } from "@/features/running/components/run-finish-summary";
 import { activeElapsedMs, resumedStart } from "@/features/running/run-pause";
-import { HoldToEnd } from "@/features/running/components/hold-to-end";
+import { IndoorRunHud } from "@/features/running/components/indoor-run-hud";
 import { RunCountdown } from "@/features/running/components/run-countdown";
 import { useWakeLock } from "@/features/running/use-wake-lock";
 
@@ -459,68 +460,23 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
         <RunLeaderboard getSessionMeters={() => sessionMetersRef.current} />
       ) : null}
 
-      {/* 거리 + 맵 HUD */}
+      {/* 거리·시간·맵 + 속도·경사·효과음 + 일시정지·종료 — 홈버튼/제스처 바와 안 겹치게 safe-area 여백 */}
       {phase === "playing" ? (
-        <div className="pointer-events-none absolute left-4 top-[calc(env(safe-area-inset-top,0px)+0.75rem)] z-20 flex flex-col items-start gap-1">
-          <span
-            ref={distRef}
-            className="rounded-full bg-white/70 px-3 py-1 font-mono text-lg font-bold text-emerald-700 shadow"
-          >
-            0 m
-          </span>
-          <span className="rounded-full bg-black/45 px-3 py-0.5 font-mono text-sm font-bold text-white shadow backdrop-blur">
-            {formatDuration(elapsedSec)}
-          </span>
-          <span className="rounded-full bg-black/60 px-3 py-1 text-xs text-white">카메라 움직임 기준 추정 거리</span>
-          <div className="w-40 rounded-xl bg-black/60 px-3 py-2 text-xs">
-            <span>{indoorMilestone(estimatedMeters).reached > 0 ? `${indoorMilestone(estimatedMeters).reached}m 달성 · ` : ""}다음 100m까지 {indoorMilestone(estimatedMeters).remaining}m</span>
-            <progress aria-label="다음 100m 진행" max={1} value={indoorMilestone(estimatedMeters).progress} className="mt-1 block h-1.5 w-full accent-emerald-400" />
-          </div>
-          <span
-            ref={mapRef}
-            className="rounded-full bg-black/40 px-3 py-0.5 text-xs font-bold text-white shadow backdrop-blur"
-          >
-            초원
-          </span>
-        </div>
-      ) : null}
-
-      {/* 하단: 속도·경사(위) + 종료(아래). 캐릭터·길 안 가리게 화면 맨 아래로 컴팩트하게.
-          홈버튼/제스처 바와 안 겹치게 safe-area 여백. */}
-      {phase === "playing" ? (
-        <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+0.6rem)] z-20 flex flex-col items-center gap-2 px-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-black/55 px-4 py-2 backdrop-blur">
-            <Stepper
-              label="기준 속도"
-              value={`${speed.toFixed(1)}`}
-              unit="km/h"
-              onMinus={() => changeSpeed(-0.5)}
-              onPlus={() => changeSpeed(0.5)}
-            />
-            <span className="h-8 w-px bg-white/20" />
-            <Stepper
-              label="경사"
-              value={`${incline}`}
-              unit="%"
-              onMinus={() => changeIncline(-1)}
-              onPlus={() => changeIncline(1)}
-            />
-          </div>
-          {/* 일시정지 · 꾹 눌러 종료(스쳐서 끝나지 않게) — 2026-09-28 런닝 2단계 */}
-          <button type="button" aria-pressed={soundOn} onClick={() => void toggleSound()} className="min-h-11 rounded-full bg-black/60 px-4 text-xs font-semibold">
-            100m 달성 효과음 {soundOn ? "켜짐" : "꺼짐"}
-          </button>
-          <div className="flex items-start gap-8">
-            <button
-              type="button"
-              onClick={togglePause}
-              className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-sm font-bold text-zinc-950 shadow-lg active:scale-95"
-            >
-              {paused ? "다시 시작" : "일시정지"}
-            </button>
-            <HoldToEnd onConfirm={finish} />
-          </div>
-        </div>
+        <IndoorRunHud
+          distRef={distRef}
+          mapRef={mapRef}
+          elapsedSec={elapsedSec}
+          estimatedMeters={estimatedMeters}
+          soundOn={soundOn}
+          onToggleSound={() => void toggleSound()}
+          speed={speed}
+          incline={incline}
+          onSpeed={changeSpeed}
+          onIncline={changeIncline}
+          paused={!!paused}
+          onPauseToggle={togglePause}
+          onFinish={finish}
+        />
       ) : null}
 
       {phase === "playing" && paused ? (
@@ -528,10 +484,13 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
           role="status"
           data-testid="run-paused"
           data-kind="manual"
-          className="absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 rounded-2xl bg-black/70 px-4 py-5 text-center"
+          className="absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 rounded-3xl border border-white/10 bg-[#141e1a]/90 px-4 py-6 text-center shadow-2xl backdrop-blur"
         >
-          <p className="text-xl font-bold">일시정지</p>
-          <p className="mt-1 text-sm text-zinc-300">시간·거리가 멈췄어요.</p>
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#b9f678]/15 text-[#b9f678]">
+            <Pause aria-hidden="true" size={24} fill="currentColor" />
+          </span>
+          <p className="mt-3 text-xl font-bold text-white">일시정지</p>
+          <p className="mt-1 text-sm text-[#a9c9bd]">시간·거리가 멈췄어요.</p>
         </div>
       ) : null}
 
@@ -631,49 +590,3 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
   );
 }
 
-/** 하단 수동 설정용 −/+ 스테퍼(속도·경사). */
-function Stepper({
-  label,
-  value,
-  unit,
-  onMinus,
-  onPlus,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  onMinus: () => void;
-  onPlus: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        aria-label={`${label} 줄이기`}
-        onClick={onMinus}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-xl font-bold text-white active:scale-90"
-      >
-        −
-      </button>
-      <div className="min-w-14 text-center leading-tight">
-        <span className="block font-mono text-lg font-bold tabular-nums text-white">
-          {value}
-          <span className="ml-0.5 text-xs font-semibold text-white/70">
-            {unit}
-          </span>
-        </span>
-        <span className="block text-xs font-semibold text-white/60">
-          {label}
-        </span>
-      </div>
-      <button
-        type="button"
-        aria-label={`${label} 늘리기`}
-        onClick={onPlus}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-xl font-bold text-white active:scale-90"
-      >
-        +
-      </button>
-    </div>
-  );
-}

@@ -11,6 +11,7 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../../src/featu
 const indoor = readFileSync(resolve(SRC, "running-game.tsx"), "utf8");
 const outdoor = readFileSync(resolve(SRC, "outdoor-run.tsx"), "utf8");
 const outdoorScreen = readFileSync(resolve(SRC, "components/outdoor-run-screen.tsx"), "utf8");
+const indoorHud = readFileSync(resolve(SRC, "components/indoor-run-hud.tsx"), "utf8");
 
 describe.each([
   ["실내", indoor],
@@ -23,7 +24,10 @@ describe.each([
       expect(outdoor).toContain("onFinish={finish}");
       expect(outdoorScreen).not.toMatch(/onClick=\{props\.onFinish\}/);
     } else {
-      expect(src).toContain("<HoldToEnd onConfirm={finish} />");
+      // 실내도 버튼은 화면 컴포넌트(indoor-run-hud)에 있고 종료 함수만 넘긴다.
+      expect(indoorHud).toContain("<HoldToEnd onConfirm={onFinish}");
+      expect(indoor).toContain("onFinish={finish}");
+      expect(indoorHud).not.toMatch(/onClick=\{onFinish\}/);
     }
     expect(src).not.toMatch(/onClick=\{finish\}/);
   });

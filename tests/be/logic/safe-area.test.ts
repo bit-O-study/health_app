@@ -18,14 +18,14 @@ const read = (rel: string) => readFileSync(resolve(SRC, rel), "utf8");
 
 // 전면(full-screen) 러닝 오버레이 — 상단 HUD/컨트롤 + 하단 컨트롤 모두 인셋 필요.
 const FULLSCREEN_TOP_AND_BOTTOM = [
-  "features/running/running-game.tsx",
+  "features/running/components/indoor-run-hud.tsx",
   "features/running/components/outdoor-run-screen.tsx",
   "features/running/zen-run.tsx",
 ];
 
 // 하단에 컨트롤/입력/버튼이 붙는 오버레이·시트·고정 바 — 하단 인셋 필요.
 const NEEDS_BOTTOM_INSET = [
-  "features/running/running-game.tsx",
+  "features/running/components/indoor-run-hud.tsx",
   "features/running/components/outdoor-run-screen.tsx",
   "features/running/zen-run.tsx",
   "features/workout-timer/guided-workout.tsx",
@@ -42,6 +42,7 @@ const NEEDS_BOTTOM_INSET = [
 // 상단에 헤더/HUD 가 붙는 전면 오버레이 — 상단 인셋 필요.
 const NEEDS_TOP_INSET = [
   "features/running/running-game.tsx",
+  "features/running/components/indoor-run-hud.tsx",
   "features/running/outdoor-run.tsx",
   "features/running/components/outdoor-run-screen.tsx",
   "features/running/zen-run.tsx",

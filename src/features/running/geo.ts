@@ -3,7 +3,7 @@
  * 브라우저 geolocation 은 클라이언트가 처리하고, 여기선 좌표·시각만 받아 계산한다.
  */
 
-export type GeoPoint = { lat: number; lng: number; t: number; acc?: number };
+export type GeoPoint = { lat: number; lng: number; t: number; acc?: number; breakBefore?: boolean };
 
 const R = 6_371_000; // 지구 반지름(m)
 const toRad = (d: number) => (d * Math.PI) / 180;
@@ -126,7 +126,8 @@ export function runIntensityFromSpeed(kmh: number): number {
  * ⚠ lastMovingPoint 를 null 로 만들면 addPoint 가 경로를 새로 시작해 버리므로 이 함수를 쓴다.
  */
 export function reanchorTrack(track: RunTrack, p: GeoPoint): RunTrack {
-  return { ...track, points: [...track.points, p], lastMovingPoint: p };
+  const anchor = { ...p, breakBefore: true };
+  return { ...track, points: [...track.points, anchor], lastMovingPoint: anchor };
 }
 
 /**

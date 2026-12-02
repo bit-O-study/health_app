@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
+import { OutdoorRunScreen } from "./components/outdoor-run-screen";
+import { emptySpeed, updateSpeed, currentSpeedKmh, SPEED_EXPIRES_MS } from "./run-speed";
 
 import {
   addPoint,
@@ -10,12 +11,7 @@ import {
   emptyTrack,
   formatDistanceKm,
   formatDuration,
-  formatPace,
-  haversineMeters,
   reanchorTrack,
-  recentPaceSecPerKm,
-  runIntensityFromSpeed,
-  speedKmh,
   type GeoPoint,
   type RunTrack,
 } from "@/features/running/geo";
@@ -26,7 +22,6 @@ import {
   shouldAutoPause,
   type PauseKind,
 } from "@/features/running/run-pause";
-import { HoldToEnd } from "@/features/running/components/hold-to-end";
 import { RunCountdown } from "@/features/running/components/run-countdown";
 import { useWakeLock } from "@/features/running/use-wake-lock";
 import {
@@ -60,12 +55,6 @@ import { readRunContext, saveRunContext } from "@/features/running/run-context";
 import { buzz, readVoicePref, speak, writeVoicePref } from "@/features/running/voice";
 import { RunFinishSummary } from "@/features/running/components/run-finish-summary";
 
-// 무거운 3D 씬은 '시작' 이후에만 지연 로드(첫 진입 번들 가볍게 — PWA 안전).
-const ZenScene = dynamic(() => import("@/features/running/zen-scene"), {
-  ssr: false,
-  loading: () => null,
-});
-
 type Phase = "checking" | "intro" | "playing" | "done" | "error";
 type Metrics = { meters: number; kmh: number; elapsedSec: number };
 // 이 거리(m) 미만이면 '실제로 달리지 않음'으로 보고 기록하지 않는다(들어왔다 나간 경우).
@@ -73,8 +62,7 @@ type Metrics = { meters: number; kmh: number; elapsedSec: number };
 type ErrKind = "denied" | "gps-off" | "timeout" | "other" | null;
 
 /**
- * 야외 런닝 — GPS(위치)로 캐릭터가 달리고, 나이키런처럼 거리·시속·페이스·시간을 보여준다.
- * 실제로 밖에서 달리면 속도에 맞춰 3D 캐릭터(ZenScene)가 달린다.
+ * 야외 런닝 — 검증된 GPS로 거리·속도·페이스와 실제 이동 경로를 표시한다.
  */
 export function OutdoorRun({
   onFinish,
@@ -107,9 +95,8 @@ export function OutdoorRun({
   const [countdown, setCountdown] = useState<{ restored?: RunCheckpoint } | null>(null);
   const [paused, setPaused] = useState<PauseKind | null>(null);
   const [livePace, setLivePace] = useState<number | null>(null);
+  const [speedTrail, setSpeedTrail] = useState<number[]>([]);
   const [signal, setSignal] = useState<0 | 1 | 2 | 3>(0);
-  // 3D 캐릭터 — 배터리·발열 때문에 기본 끔, 켜면 기기에 기억(보고서 결정 3).
-  const [showScene, setShowScene] = useState(false);
   // ── 3단계(2026-09-29): 목표 · 1km 음성·진동 안내 · 종료 한 줄 요약 + 개인 최고 + 기록 링크
   const [goal, setGoal] = useState<RunGoal>(FREE_GOAL);
   const [voiceOn, setVoiceOn] = useState(true);
@@ -120,22 +107,20 @@ export function OutdoorRun({
   const goalReachedRef = useRef(false);
   useWakeLock(phase === "playing");
 
-  const runRef = useRef(0); // 0..1 — ZenScene 이 매 프레임 읽어 캐릭터/풍경 구동
-  const targetRef = useRef(0);
   const trackRef = useRef<RunTrack>(emptyTrack());
+  const speedRef = useRef(emptySpeed());
+  const [mapPosition, setMapPosition] = useState<GeoPoint | null>(null);
+  const [mapRoute, setMapRoute] = useState<GeoPoint[]>([]);
   const lastMoveTsRef = useRef(0);
   const startTsRef = useRef(0);
   const sessionIdRef = useRef("");
   const watchRef = useRef<GeoWatch | null>(null);
   const watchWantedRef = useRef(false); // 추적 유지 의도(async 워처 레이스 방지)
-  const rafRef = useRef(0);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const hiddenDistRef = useRef<HTMLSpanElement | null>(null); // ZenScene 내부 거리(안 씀)
   const pausedAtRef = useRef<number | null>(null); // 멈춘 순간(없으면 달리는 중)
   const pauseKindRef = useRef<PauseKind | null>(null);
   const hasMovedRef = useRef(false); // 한 번이라도 움직였나(시작하자마자 자동 일시정지 안 되게)
   const reanchorRef = useRef(false); // 다시 시작 뒤 첫 위치는 거리 없이 기준점만
-  const lastRawRef = useRef<GeoPoint | null>(null); // 멈춘 동안 움직임 감지용(마지막 원본 위치)
   const lastFixRef = useRef<{ acc: number | null; at: number } | null>(null);
 
   useEffect(() => {
@@ -143,7 +128,6 @@ export function OutdoorRun({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCheckpoint(readRunCheckpoint("outdoor"));
     try {
-      setShowScene(localStorage.getItem("heltch.running.scene") === "on");
       // 루틴에서 '지난번처럼'으로 열면 그 루틴의 지난 목표가 먼저(런닝 이어하기, 2026-10-28).
       const saved = initialGoal ?? parseGoal(localStorage.getItem("heltch.running.goal"));
       setGoal(saved);
@@ -193,7 +177,6 @@ export function OutdoorRun({
   }
 
   function stopAll() {
-    cancelAnimationFrame(rafRef.current);
     watchWantedRef.current = false;
     watchRef.current?.stop();
     watchRef.current = null;
@@ -203,61 +186,39 @@ export function OutdoorRun({
     }
   }
 
-  // GPS 속도가 없어도(정지 판정) 캐릭터가 부드럽게 멈추도록 매 프레임 보간.
-  function controlLoop() {
-    const now = Date.now();
-    // 3초 이상 이동 신호 없으면 정지로 간주 → 목표 0.
-    if (now - lastMoveTsRef.current > 3000) targetRef.current = 0;
-    runRef.current += (targetRef.current - runRef.current) * 0.08;
-    rafRef.current = requestAnimationFrame(controlLoop);
-  }
-
   function onFix(fix: GeoFix) {
+    if (!watchWantedRef.current) return;
+    const p: GeoPoint = { lat: fix.lat, lng: fix.lng, t: fix.t, acc: fix.accuracy ?? undefined };
+    const previous = speedRef.current.last;
+    const result = updateSpeed(speedRef.current, { ...p, speedMps: fix.speedMps }, Date.now());
+    if (!result.accepted) return;
+    speedRef.current = result.state;
+    lastFixRef.current = { acc: fix.accuracy, at: fix.t };
+    setMapPosition(p);
     setSignalLost(null);
-    const p = {
-      lat: fix.lat,
-      lng: fix.lng,
-      t: fix.t,
-      acc: fix.accuracy ?? 0,
-    };
-    lastFixRef.current = { acc: fix.accuracy ?? null, at: Date.now() };
-    const raw = lastRawRef.current;
-    lastRawRef.current = p;
-    // GPS 드리프트로 가만히 있어도 캐릭터가 움직이던 문제 — 걷기 이상(≥3.5km/h)일 때만 이동으로 본다.
+    const kmh = currentSpeedKmh(result.state, Date.now());
     const MOVING_KMH = 3.5;
-
-    // 멈춘 동안 — 거리는 더하지 않는다. 자동 일시정지는 다시 움직이면 스스로 이어 간다.
     if (pausedAtRef.current !== null) {
-      const rawMps = raw ? haversineMeters(raw, p) / Math.max(0.001, (p.t - raw.t) / 1000) : 0;
-      const kmhNow = speedKmh(fix.speedMps != null ? fix.speedMps : rawMps);
-      if (pauseKindRef.current === "auto" && kmhNow >= MOVING_KMH) resume(p);
+      if (pauseKindRef.current === "auto" && kmh >= MOVING_KMH) resume(p);
       return;
     }
-
     const beforeMeters = trackRef.current.totalMeters;
-    let instMps = 0;
-    if (reanchorRef.current) {
-      // 다시 시작한 뒤 첫 위치 — 멈춘 사이 이동한 거리는 넣지 않고 기준점만 옮긴다.
+    const gap = previous && p.t - previous.t > SPEED_EXPIRES_MS;
+    if (reanchorRef.current || gap || (fix.speedMps === 0 && trackRef.current.lastMovingPoint)) {
       trackRef.current = reanchorTrack(trackRef.current, p);
       reanchorRef.current = false;
     } else {
-      const res = addPoint(trackRef.current, p);
-      trackRef.current = res.track;
-      instMps = res.instMps;
+      trackRef.current = addPoint(trackRef.current, p).track;
     }
-    const track = trackRef.current;
-    // 기기 제공 속도(m/s) 우선, 없으면 좌표로 계산한 순간속도.
-    const kmh = speedKmh(fix.speedMps != null ? fix.speedMps : instMps);
     if (kmh >= MOVING_KMH) {
       lastMoveTsRef.current = Date.now();
       hasMovedRef.current = true;
-      targetRef.current = runIntensityFromSpeed(kmh);
-    } else {
-      targetRef.current = 0;
     }
-    setLivePace(recentPaceSecPerKm(track.points, p.t));
-    announceProgress(beforeMeters, track.totalMeters);
-    setM((prev) => ({ ...prev, meters: track.totalMeters, kmh }));
+    setLivePace(kmh > 0 ? 3600 / kmh : null);
+    setSpeedTrail((trail) => [...trail.slice(-29), kmh]);
+    setMapRoute(trackRef.current.points);
+    announceProgress(beforeMeters, trackRef.current.totalMeters);
+    setM(prev => ({ ...prev, meters: trackRef.current.totalMeters, kmh }));
     persistCheckpoint(kmh);
   }
 
@@ -267,10 +228,12 @@ export function OutdoorRun({
     const now = Date.now();
     pausedAtRef.current = now;
     pauseKindRef.current = kind;
-    targetRef.current = 0;
     setPaused(kind);
+    setLivePace(null);
+    setSpeedTrail([]);
+    speedRef.current = emptySpeed();
     // 멈춘 순간의 시간으로 바로 맞춘다(1초 틱을 기다리면 화면이 잠깐 뒤처져 보였다).
-    setM((prev) => ({ ...prev, elapsedSec: activeElapsedMs(startTsRef.current, now, now) / 1000 }));
+    setM((prev) => ({ ...prev, kmh: 0, elapsedSec: activeElapsedMs(startTsRef.current, now, now) / 1000 }));
     persistCheckpoint();
   }
 
@@ -330,19 +293,7 @@ export function OutdoorRun({
     writeVoicePref(next);
   }
 
-  function toggleScene() {
-    setShowScene((on) => {
-      const next = !on;
-      try {
-        localStorage.setItem("heltch.running.scene", next ? "on" : "off");
-      } catch {
-        /* 저장 못 해도 이번엔 적용 */
-      }
-      return next;
-    });
-  }
-
-  function persistCheckpoint(kmh = m.kmh) {
+  function persistCheckpoint(kmh = pausedAtRef.current !== null ? 0 : currentSpeedKmh(speedRef.current, Date.now())) {
     if (!sessionIdRef.current || !startTsRef.current) return;
     writeRunCheckpoint({
       ...newRunCheckpoint("outdoor", sessionIdRef.current),
@@ -364,8 +315,6 @@ export function OutdoorRun({
           lastMovingPoint: restored.route.at(-1) ?? null,
         }
       : emptyTrack();
-    runRef.current = 0;
-    targetRef.current = 0;
     startTsRef.current = Date.now() - (restored?.elapsedSec ?? 0) * 1_000;
     sessionIdRef.current = restored?.sessionId ?? crypto.randomUUID();
     lastMoveTsRef.current = Date.now();
@@ -373,7 +322,9 @@ export function OutdoorRun({
     pauseKindRef.current = null;
     hasMovedRef.current = false;
     reanchorRef.current = false;
-    lastRawRef.current = null;
+    speedRef.current = emptySpeed();
+    setMapPosition(restored?.route.at(-1) ?? null);
+    setMapRoute(restored?.route ?? []);
     lastFixRef.current = null;
     setPaused(null);
     setLivePace(null);
@@ -384,11 +335,11 @@ export function OutdoorRun({
     goalReachedRef.current = !!goalProgress(goalRef.current, restored?.distanceM ?? 0, restored?.elapsedSec ?? 0)?.reached;
     setM({
       meters: restored?.distanceM ?? 0,
-      kmh: restored?.speedKmh ?? 0,
+      kmh: 0,
       elapsedSec: restored?.elapsedSec ?? 0,
     });
     setCheckpoint(null);
-    persistCheckpoint(restored?.speedKmh ?? 0);
+    persistCheckpoint(0);
     setPhase("playing");
     watchWantedRef.current = true;
 
@@ -417,19 +368,21 @@ export function OutdoorRun({
       if (watchWantedRef.current) watchRef.current = handle;
       else handle.stop();
     });
-    rafRef.current = requestAnimationFrame(controlLoop);
     tickRef.current = setInterval(() => {
       const now = Date.now();
       // 10초 넘게 움직임이 없으면 자동 일시정지(신호 대기·물 마시기) — 시간이 페이스에 섞이지 않게.
       if (shouldAutoPause(now, lastMoveTsRef.current, pausedAtRef.current, hasMovedRef.current)) pause("auto");
       const lastFix = lastFixRef.current;
       setSignal(gpsSignalLevel(lastFix?.acc ?? null, lastFix ? now - lastFix.at : null));
+      const kmh = pausedAtRef.current !== null ? 0 : currentSpeedKmh(speedRef.current, now);
+      if (kmh === 0) setLivePace(null);
       checkGoal(trackRef.current.totalMeters, activeElapsedMs(startTsRef.current, now, pausedAtRef.current) / 1000);
       setM((prev) => ({
         ...prev,
+        kmh,
         elapsedSec: activeElapsedMs(startTsRef.current, now, pausedAtRef.current) / 1000,
       }));
-      persistCheckpoint();
+      persistCheckpoint(kmh);
     }, 1000);
   }
 
@@ -484,139 +437,30 @@ export function OutdoorRun({
     });
   }
 
-  const pace = avgPaceSecPerKm(m.meters, m.elapsedSec);
 
   return (
-    <div className="fixed inset-0 z-40 w-full select-none overflow-hidden bg-[#bfeaff] text-white">
-      {/* 우측 상단 — 그룹 러닝 순위. 야외는 상단 HUD(거리·페이스·시간·시속)와 안 겹치게 더 아래로. */}
-      {phase === "playing" ? (
-        <RunLeaderboard
-          getSessionMeters={() => trackRef.current.totalMeters}
-          top="calc(env(safe-area-inset-top, 0px) + 10rem)"
-        />
-      ) : null}
-
+    <div className="fixed inset-0 z-40 w-full select-none overflow-hidden bg-[#101d19] text-white">
       {phase === "playing" || phase === "done" ? (
-        <>
-          {/* 3D 캐릭터는 켰을 때만, 그리고 **달리는 중에만** 그린다 — 종료 화면에서도 60fps 로 돌던
-              문제(실내는 예전에 고침)와 배터리·발열. 끄면 어두운 무대. */}
-          {showScene && phase === "playing" ? (
-            <>
-              <ZenScene runRef={runRef} hud={{ dist: hiddenDistRef }} />
-              <span ref={hiddenDistRef} className="hidden" />
-            </>
-          ) : (
-            <div aria-hidden="true" className="absolute inset-0 bg-zinc-950" />
-          )}
-
-          {/* 나이키런 스타일 HUD */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1 bg-gradient-to-b from-black/45 to-transparent px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-6 text-center">
-            <span className="font-mono text-6xl font-bold tabular-nums drop-shadow-lg">
-              {formatDistanceKm(m.meters)}
-            </span>
-            <span className="text-xs font-semibold tracking-widest text-white/80">
-              KM
-            </span>
-            <div className="mt-2 flex items-end justify-center gap-8">
-              {/* 지금 페이스(최근 30초) — 누적 평균은 멈춘 시간까지 섞여 '지금'을 못 보여 줬다. */}
-              <Metric label="지금 페이스" value={formatPace(livePace)} />
-              <Metric label="시간" value={formatDuration(m.elapsedSec)} />
-              <Metric label="평균 페이스" value={formatPace(pace)} />
-            </div>
-            {(() => {
-              const progress = goalProgress(goal, m.meters, m.elapsedSec);
-              return progress ? (
-                <div data-testid="run-goal" className="mt-2 w-full max-w-xs">
-                  <div
-                    role="progressbar"
-                    aria-label={`목표 ${goalLabel(goal)}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(progress.ratio * 100)}
-                    className="h-2 overflow-hidden rounded-full bg-white/20"
-                  >
-                    <span className="block h-full rounded-full bg-emerald-400" style={{ width: `${progress.ratio * 100}%` }} />
-                  </div>
-                  <p className="mt-1 text-xs font-semibold text-white/85">{progress.remaining}</p>
-                </div>
-              ) : null;
-            })()}
-          </div>
-        </>
-      ) : null}
-
-      {/* 왼쪽(지표 아래, 오른쪽 순위와 같은 높이) — GPS 신호 막대 · 캐릭터 켬/끔 */}
-      {phase === "playing" ? (
-        <div className="absolute left-4 top-[calc(env(safe-area-inset-top,0px)+10rem)] z-30 flex items-center gap-2">
-          <span
-            data-testid="gps-signal"
-            data-level={signal}
-            aria-label={`GPS 신호 ${["없음", "약함", "보통", "좋음"][signal]}`}
-            className="flex h-11 items-end gap-0.5 rounded-full bg-black/40 px-3 pb-3"
-          >
-            {[1, 2, 3].map((level) => (
-              <i
-                key={level}
-                className={`block w-1 rounded-sm ${signal >= level ? "bg-emerald-400" : "bg-white/25"}`}
-                style={{ height: 4 + level * 4 }}
-              />
-            ))}
-          </span>
-          <button
-            type="button"
-            onClick={toggleScene}
-            aria-pressed={showScene}
-            className="h-11 rounded-full bg-black/40 px-3 text-xs font-semibold text-white"
-          >
-            {showScene ? "캐릭터 끄기" : "캐릭터 켜기"}
-          </button>
-          <button
-            type="button"
-            onClick={toggleVoice}
-            aria-pressed={voiceOn}
-            className="h-11 rounded-full bg-black/40 px-3 text-xs font-semibold text-white"
-          >
-            {voiceOn ? "음성 끄기" : "음성 켜기"}
-          </button>
-        </div>
-      ) : null}
-
-      {phase === "playing" && paused ? (
-        <div
-          role="status"
-          data-testid="run-paused"
-          data-kind={paused}
-          className="absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 rounded-2xl bg-black/70 px-4 py-5 text-center"
+        <OutdoorRunScreen
+          playing={phase === "playing"}
+          signal={signal}
+          voiceOn={voiceOn}
+          onToggleVoice={toggleVoice}
+          meters={m.meters}
+          kmh={m.kmh}
+          seconds={m.elapsedSec}
+          pace={livePace}
+          trail={speedTrail}
+          goal={goal}
+          points={mapRoute}
+          position={mapPosition}
+          paused={paused}
+          signalLost={signalLost}
+          onPauseToggle={() => (paused ? resume() : pause("manual"))}
+          onFinish={finish}
         >
-          <p className="text-xl font-bold">{paused === "auto" ? "자동 일시정지" : "일시정지"}</p>
-          <p className="mt-1 text-sm text-zinc-300">
-            {paused === "auto" ? "움직이면 바로 이어서 기록해요." : "시간·거리가 멈췄어요."}
-          </p>
-        </div>
-      ) : null}
-
-      {phase === "playing" && signalLost ? (
-        <div
-          role="status"
-          data-testid="gps-signal-lost"
-          className="absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+6.5rem)] z-20 rounded-2xl bg-black/70 px-4 py-3 text-center text-sm font-semibold text-white"
-        >
-          {signalLost}
-        </div>
-      ) : null}
-
-      {/* 아래 — 일시정지/다시 시작 · 꾹 눌러 종료(스쳐서 끝나지 않게) */}
-      {phase === "playing" ? (
-        <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] z-20 flex items-start justify-center gap-10 px-6">
-          <button
-            type="button"
-            onClick={() => (paused ? resume() : pause("manual"))}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-sm font-bold text-zinc-950 shadow-lg active:scale-95"
-          >
-            {paused ? "다시 시작" : "일시정지"}
-          </button>
-          <HoldToEnd onConfirm={finish} />
-        </div>
+          {phase === "playing" ? <RunLeaderboard getSessionMeters={() => trackRef.current.totalMeters} top="calc(env(safe-area-inset-top, 0px) + 6.5rem)" /> : null}
+        </OutdoorRunScreen>
       ) : null}
 
       {phase === "intro" || phase === "error" ? (
@@ -632,8 +476,8 @@ export function OutdoorRun({
           ) : null}
           <h1 className="text-3xl font-bold drop-shadow-sm">야외 런닝</h1>
           <p className="max-w-xs text-sm font-medium leading-6">
-            밖에서 <b>실제로 달리면</b> GPS로 거리·시속·페이스가 기록되고, 속도에
-            맞춰 캐릭터가 함께 달려요. 끝나면 오늘 마무리 운동으로 기록됩니다.
+            밖에서 <b>실제로 달리면</b> GPS로 거리·시속·페이스가 기록되고,
+            지도에 현재 위치와 이동 경로가 표시돼요. 끝나면 오늘 마무리 운동으로 기록됩니다.
           </p>
           <p className="max-w-xs rounded-lg bg-emerald-900/10 px-3 py-2 text-xs font-semibold text-emerald-900">
             위치(GPS) 권한을 허용해야 작동해요. 시작을 누르면 권한을 요청하고,
@@ -745,24 +589,3 @@ export function OutdoorRun({
   );
 }
 
-function Metric({
-  label,
-  value,
-  unit,
-}: {
-  label: string;
-  value: string;
-  unit?: string;
-}) {
-  return (
-    <div className="flex flex-col items-center">
-      <span className="font-mono text-2xl font-bold tabular-nums drop-shadow">
-        {value}
-        {unit ? <span className="ml-0.5 text-xs font-semibold">{unit}</span> : null}
-      </span>
-      <span className="text-xs font-semibold tracking-wide text-white/75">
-        {label}
-      </span>
-    </div>
-  );
-}

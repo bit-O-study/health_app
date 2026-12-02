@@ -10,13 +10,21 @@ import { describe, expect, it } from "vitest";
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../../src/features/running");
 const indoor = readFileSync(resolve(SRC, "running-game.tsx"), "utf8");
 const outdoor = readFileSync(resolve(SRC, "outdoor-run.tsx"), "utf8");
+const outdoorScreen = readFileSync(resolve(SRC, "components/outdoor-run-screen.tsx"), "utf8");
 
 describe.each([
   ["실내", indoor],
   ["야외", outdoor],
 ])("%s 런닝", (_name, src) => {
   it("종료는 꾹 눌러서만 — 한 번 탭으로 끝나는 종료 버튼이 없다", () => {
-    expect(src).toContain("<HoldToEnd onConfirm={finish} />");
+    // 야외의 버튼은 화면 컴포넌트(outdoor-run-screen)에 있고 종료 함수만 넘긴다.
+    if (src === outdoor) {
+      expect(outdoorScreen).toContain("<HoldToEnd onConfirm={props.onFinish}");
+      expect(outdoor).toContain("onFinish={finish}");
+      expect(outdoorScreen).not.toMatch(/onClick=\{props\.onFinish\}/);
+    } else {
+      expect(src).toContain("<HoldToEnd onConfirm={finish} />");
+    }
     expect(src).not.toMatch(/onClick=\{finish\}/);
   });
   it("카운트다운 뒤 시작, 달리는 동안 화면 켜짐 유지", () => {
@@ -30,11 +38,15 @@ describe.each([
 });
 
 describe("야외만", () => {
-  it("3D 캐릭터는 켰을 때만, 달리는 중에만 그린다(종료 화면 X)", () => {
-    expect(outdoor).toContain('showScene && phase === "playing"');
+  it("요청한 GPS 지도와 기록을 표시하고 야외 3D 캐릭터는 로드하지 않는다", () => {
+    expect(outdoor).toContain('<OutdoorRunScreen');
+    expect(outdoorScreen).toContain('<LiveRunMap');
+    expect(outdoorScreen).toContain('<OutdoorRunMetrics');
+    expect(outdoor).not.toContain('ZenScene');
   });
   it("자동 일시정지와 지금 페이스", () => {
     expect(outdoor).toContain('pause("auto")');
-    expect(outdoor).toContain("recentPaceSecPerKm(");
+    expect(outdoor).toContain("currentSpeedKmh(");
+    expect(outdoor).toContain("setLivePace(");
   });
 });

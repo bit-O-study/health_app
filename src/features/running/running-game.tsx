@@ -5,8 +5,8 @@ import dynamic from "next/dynamic";
 
 import {
   runIntensityFromBounce,
-  runMetersPerSecond,
 } from "@/features/running/controls";
+import { indoorAverageKmh, indoorDistanceDelta, indoorMilestone, INDOOR_SIGNAL_MAX_AGE_MS } from "./indoor-metrics";
 import { formatDuration } from "@/features/running/geo";
 import { openAppSettings } from "@/features/running/native";
 import { RunLeaderboard } from "@/features/running/components/run-leaderboard";
@@ -67,6 +67,11 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
   const [speed, setSpeed] = useState(8);
   const [incline, setIncline] = useState(1);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [estimatedMeters, setEstimatedMeters] = useState(0);
+  const [soundOn, setSoundOn] = useState(false);
+  const soundRef = useRef(false);
+  const audioRef = useRef<AudioContext | null>(null);
+  const milestoneRef = useRef(0);
   // 종료 시 실제로 기록했는지(너무 짧으면 기록 안 함) — 완료 문구 분기용.
   const [recorded, setRecorded] = useState(true);
   // 종료 뒤 저장 상태 — 저장됨 / 기기에 보관(연결되면 자동 저장). (2026-09-28 런닝 1단계)
@@ -85,6 +90,32 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // 이번 세션 달린 거리(m) — 매초 (속도 m/s × 달리기 강도)로 누적. 그룹 순위·거리 저장용.
   const sessionMetersRef = useRef(0);
+  const lastDistanceTickRef = useRef(0);
+  const lastFaceAtRef = useRef(0);
+  async function toggleSound() {
+    const enabled = !soundRef.current;
+    if (enabled) {
+      try {
+        audioRef.current ??= new AudioContext();
+        await audioRef.current.resume();
+      } catch { return; }
+    }
+    soundRef.current = enabled;
+    setSoundOn(enabled);
+  }
+  function playMilestone() {
+    const audio = audioRef.current;
+    if (!soundRef.current || !audio || audio.state !== "running") return;
+    const oscillator = audio.createOscillator(), gain = audio.createGain();
+    oscillator.connect(gain); gain.connect(audio.destination);
+    oscillator.frequency.setValueAtTime(660, audio.currentTime);
+    oscillator.frequency.setValueAtTime(880, audio.currentTime + .1);
+    gain.gain.setValueAtTime(.06, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .25);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+    oscillator.start(); oscillator.stop(audio.currentTime + .26);
+  }
+  useEffect(() => () => { void audioRef.current?.close(); }, []);
   function changeSpeed(d: number) {
     setSpeed((s) => {
       const n = Math.round(Math.min(20, Math.max(1, s + d)) * 10) / 10;
@@ -133,11 +164,20 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
       const lm = res.faceLandmarks?.[0];
       const noseY = lm?.[1]?.y;
       if (typeof noseY === "number") {
+        lastFaceAtRef.current = Date.now();
         const hist = headYRef.current;
         hist.push(noseY);
         if (hist.length > HEAD_Y_HISTORY) hist.shift();
         targetRef.current = runIntensityFromBounce(hist);
+      } else {
+        targetRef.current = 0;
+        headYRef.current = [];
       }
+    }
+    if (pausedAtRef.current !== null || Date.now() - lastFaceAtRef.current > INDOOR_SIGNAL_MAX_AGE_MS) {
+      targetRef.current = 0;
+      runRef.current = 0;
+      headYRef.current = [];
     }
     // 부드럽게 보간 — 달리면 캐릭터가 달리고 멈추면 같이 멈춘다.
     runRef.current += (targetRef.current - runRef.current) * 0.15;
@@ -285,6 +325,10 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
       runRef.current = 0;
       targetRef.current = 0;
       sessionMetersRef.current = restored?.distanceM ?? 0;
+      setEstimatedMeters(sessionMetersRef.current);
+      milestoneRef.current = indoorMilestone(sessionMetersRef.current).reached;
+      lastFaceAtRef.current = 0;
+      lastDistanceTickRef.current = Date.now();
       // eslint-disable-next-line react-hooks/purity
       playStartRef.current = Date.now() - (restored?.elapsedSec ?? 0) * 1_000;
       sessionIdRef.current = restored?.sessionId ?? crypto.randomUUID();
@@ -305,11 +349,19 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
         setElapsedSec(activeElapsedMs(playStartRef.current, now, pausedAtRef.current) / 1000);
         // 매초 거리 누적(단일 소스): 속도(m/s) × 달리기 강도(0..1). 가만히 있으면 안 늘어난다.
         if (pausedAtRef.current === null) {
-          sessionMetersRef.current += runMetersPerSecond(
+          sessionMetersRef.current += indoorDistanceDelta(
             speedRef.current,
             runRef.current,
+            lastDistanceTickRef.current,
+            now,
+            lastFaceAtRef.current,
           );
         }
+        lastDistanceTickRef.current = now;
+        setEstimatedMeters(sessionMetersRef.current);
+        const reached = indoorMilestone(sessionMetersRef.current).reached;
+        if (reached > milestoneRef.current) playMilestone();
+        milestoneRef.current = reached;
         writeRunCheckpoint({
           ...newRunCheckpoint("indoor", sessionIdRef.current),
           elapsedSec: activeElapsedMs(playStartRef.current, now, pausedAtRef.current) / 1000,
@@ -326,6 +378,10 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
 
   /** 일시정지/다시 시작 — 다시 시작하면 멈춘 시간만큼 시작을 민다(저장 시간에서도 빠짐). */
   function togglePause() {
+    lastDistanceTickRef.current = Date.now();
+    lastFaceAtRef.current = 0;
+    headYRef.current = [];
+    runRef.current = 0;
     if (pausedAtRef.current === null) {
       pausedAtRef.current = Date.now();
       targetRef.current = 0;
@@ -368,7 +424,7 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
         startedAt: new Date(endedAt - activeMs).toISOString(),
         endedAt: new Date(endedAt).toISOString(),
         distanceM: sessionMetersRef.current,
-        avgKmh: speedRef.current,
+        avgKmh: indoorAverageKmh(sessionMetersRef.current, sec),
         incline: inclineRef.current,
       },
       `실내 런닝 ${(sessionMetersRef.current / 1000).toFixed(2)}km`,
@@ -415,6 +471,11 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
           <span className="rounded-full bg-black/45 px-3 py-0.5 font-mono text-sm font-bold text-white shadow backdrop-blur">
             {formatDuration(elapsedSec)}
           </span>
+          <span className="rounded-full bg-black/60 px-3 py-1 text-xs text-white">카메라 움직임 기준 추정 거리</span>
+          <div className="w-40 rounded-xl bg-black/60 px-3 py-2 text-xs">
+            <span>{indoorMilestone(estimatedMeters).reached > 0 ? `${indoorMilestone(estimatedMeters).reached}m 달성 · ` : ""}다음 100m까지 {indoorMilestone(estimatedMeters).remaining}m</span>
+            <progress aria-label="다음 100m 진행" max={1} value={indoorMilestone(estimatedMeters).progress} className="mt-1 block h-1.5 w-full accent-emerald-400" />
+          </div>
           <span
             ref={mapRef}
             className="rounded-full bg-black/40 px-3 py-0.5 text-xs font-bold text-white shadow backdrop-blur"
@@ -430,7 +491,7 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
         <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+0.6rem)] z-20 flex flex-col items-center gap-2 px-4">
           <div className="flex items-center gap-3 rounded-2xl bg-black/55 px-4 py-2 backdrop-blur">
             <Stepper
-              label="속도"
+              label="기준 속도"
               value={`${speed.toFixed(1)}`}
               unit="km/h"
               onMinus={() => changeSpeed(-0.5)}
@@ -446,6 +507,9 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
             />
           </div>
           {/* 일시정지 · 꾹 눌러 종료(스쳐서 끝나지 않게) — 2026-09-28 런닝 2단계 */}
+          <button type="button" aria-pressed={soundOn} onClick={() => void toggleSound()} className="min-h-11 rounded-full bg-black/60 px-4 text-xs font-semibold">
+            100m 달성 효과음 {soundOn ? "켜짐" : "꺼짐"}
+          </button>
           <div className="flex items-start gap-8">
             <button
               type="button"
@@ -497,7 +561,8 @@ export function RunningGame({ onExit }: { onExit?: () => void }) {
           <p className="max-w-xs text-sm font-medium leading-6">
             카메라가 <b>제자리 달리기</b>를 감지하면 풍경 속 캐릭터가 함께 달려요.
             멈추면 같이 쉬어요. 하단에서 속도·경사를 설정하고, 끝나면 오늘 마무리
-            운동으로 기록됩니다.
+            운동으로 기록됩니다. 속도와 거리는 설정값과 카메라 움직임으로 계산한
+            추정치이며, 실제 이동 속도를 측정하지 않습니다.
           </p>
           <p className="max-w-xs rounded-lg bg-black/10 px-3 py-2 text-xs font-semibold text-emerald-950">
             카메라 권한이 필요해요. 시작을 누르면 전면 카메라 권한을 요청합니다.

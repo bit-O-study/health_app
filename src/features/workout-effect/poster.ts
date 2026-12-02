@@ -34,10 +34,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 export function posterFileName(ymd: string): string {
-  return `helssu-workout-${ymd.replaceAll("-", "")}.png`;
+  return `helssu-workout-${ymd.replaceAll("-", "")}.jpg`;
 }
 
 export async function renderWorkoutPoster(data: WorkoutEffectData, dateLabel: string): Promise<Blob> {
+  // 버튼의 "만드는 중…" 이 먼저 그려지도록 한 박자 양보한다.
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
   if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready;
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -108,19 +110,27 @@ export async function renderWorkoutPoster(data: WorkoutEffectData, dateLabel: st
   ctx.scale(scale, scale);
   ctx.lineWidth = 0.35;
   ctx.strokeStyle = "#040706";
+  // 번짐(shadowBlur)은 그릴 때마다 계산되어 느리다 — 같은 색끼리 한 경로로 묶어 부위당 한 번만 그린다.
+  const groups = new Map<string, Path2D>();
+  const outline = new Path2D();
   for (const p of frame.polygons) {
     const path = polygonPath(p.points);
-    const lit = p.fill.startsWith("rgba");
+    outline.addPath(path);
+    const group = groups.get(p.fill) ?? new Path2D();
+    group.addPath(path);
+    groups.set(p.fill, group);
+  }
+  for (const [fill, path] of groups) {
     ctx.save();
-    if (lit) {
+    if (fill.startsWith("rgba")) {
       ctx.shadowColor = `rgba(${MINT},0.9)`;
       ctx.shadowBlur = 26;
     }
-    ctx.fillStyle = p.fill;
+    ctx.fillStyle = fill;
     ctx.fill(path);
     ctx.restore();
-    ctx.stroke(path);
   }
+  ctx.stroke(outline);
   // 충격파 고리(첫 부위 둘레)
   const first = timeline.order[0];
   const anchor = first ? regionAnchors(view)[first.region] : null;
@@ -192,6 +202,7 @@ export async function renderWorkoutPoster(data: WorkoutEffectData, dateLabel: st
   ctx.fillText("헬쑤", cx, 1860);
 
   return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("이미지를 저장하지 못했어요."))), "image/png");
+    // JPEG — 이 장면은 그라데이션이 많아 PNG 는 2MB 가 넘고 만드는 데도 오래 걸린다.
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("이미지를 저장하지 못했어요."))), "image/jpeg", 0.92);
   });
 }

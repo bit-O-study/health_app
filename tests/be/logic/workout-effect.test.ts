@@ -129,7 +129,7 @@ describe("완료 화면 렌더", () => {
   });
 
   it("이미지 파일 이름은 날짜로 만든다", () => {
-    expect(posterFileName("2026-12-02")).toBe("helssu-workout-20261202.png");
+    expect(posterFileName("2026-12-02")).toBe("helssu-workout-20261202.jpg");
   });
 });
 

@@ -65,7 +65,7 @@ export function WorkoutCompleteEffect({ data, onClose }: { data: WorkoutEffectDa
       const { label, ymd } = seoulDateLabel();
       const blob = await renderWorkoutPoster(data, label);
       const name = posterFileName(ymd);
-      const file = new File([blob], name, { type: "image/png" });
+      const file = new File([blob], name, { type: "image/jpeg" });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       setCanShareFile(!!nav.canShare?.({ files: [file] }));
       setPreview({ src: URL.createObjectURL(blob), file, name });

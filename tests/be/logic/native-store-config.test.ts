@@ -50,7 +50,7 @@ describe("iOS 프로젝트", () => {
 
   it("개인정보 매니페스트가 있고 Xcode 프로젝트에 등록돼 있다", () => {
     const manifest = read("ios/App/App/PrivacyInfo.xcprivacy");
-    expect(manifest).toContain("<key>NSPrivacyTracking</key>\n\t<false/>");
+    expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
     expect(manifest).toContain("NSPrivacyCollectedDataTypeHealth");
     expect(manifest).toContain("NSPrivacyCollectedDataTypePreciseLocation");
     expect(project.match(/PrivacyInfo\.xcprivacy/g)?.length).toBeGreaterThanOrEqual(4);

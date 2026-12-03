@@ -19,6 +19,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { normalizePhone } from "@/features/auth/phone";
 import { isNativeApp } from "@/lib/platform/is-native-app";
+import { storePlatformFrom } from "@/lib/platform/store-platform";
 import { reportAppEvent } from "@/lib/observability/report-client";
 import { withPrefilled } from "@/lib/forms/prefilled";
 import { usePrefilledInputs } from "@/lib/forms/use-prefilled-inputs";
@@ -39,6 +40,9 @@ export function AuthForm({
   initialError?: string | null;
 }) {
   const hydrated = useHydrated();
+  // App Store 지침 4.8: 구글·카카오 로그인을 쓰면 Apple 로그인도 있어야 한다. Apple 로그인이 준비되기 전까지
+  // 아이폰 앱에서는 소셜 로그인 버튼을 숨기고 이메일 로그인만 보인다(웹·안드로이드는 그대로).
+  const hideSocial = hydrated && !APPLE_LOGIN && storePlatformFrom(navigator.userAgent) === "ios";
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -349,52 +353,56 @@ export function AuthForm({
         </button>
       </form>
 
-      <div className="my-4 flex items-center gap-3">
-        <div className="h-px flex-1 bg-[var(--line)]" />
-        <span className="text-xs text-zinc-400 dark:text-zinc-500">또는</span>
-        <div className="h-px flex-1 bg-[var(--line)]" />
-      </div>
+      {hideSocial ? null : (
+        <>
+        <div className="my-4 flex items-center gap-3">
+          <div className="h-px flex-1 bg-[var(--line)]" />
+          <span className="text-xs text-zinc-400 dark:text-zinc-500">또는</span>
+          <div className="h-px flex-1 bg-[var(--line)]" />
+        </div>
 
-      <div className="space-y-2">
-        {APPLE_LOGIN ? (
+        <div className="space-y-2">
+          {APPLE_LOGIN ? (
+            <button
+              type="button"
+              disabled={oauthLoading !== null}
+              onClick={() => handleOAuth("apple")}
+              className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-black text-base font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black"
+            >
+              {oauthLoading === "apple" ? <Loader2 aria-hidden="true" className="animate-spin" size={17} /> : <AppleIcon />}
+              Apple로 계속하기
+            </button>
+          ) : null}
           <button
             type="button"
             disabled={oauthLoading !== null}
-            onClick={() => handleOAuth("apple")}
-            className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-black text-base font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black"
+            onClick={() => handleOAuth("google")}
+            className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-zinc-100 text-base font-semibold text-zinc-800 transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white/[0.08] dark:text-zinc-100"
           >
-            {oauthLoading === "apple" ? <Loader2 aria-hidden="true" className="animate-spin" size={17} /> : <AppleIcon />}
-            Apple로 계속하기
+            {oauthLoading === "google" ? (
+              <Loader2 aria-hidden="true" className="animate-spin" size={17} />
+            ) : (
+              <GoogleIcon />
+            )}
+            구글로 계속하기
           </button>
-        ) : null}
-        <button
-          type="button"
-          disabled={oauthLoading !== null}
-          onClick={() => handleOAuth("google")}
-          className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-zinc-100 text-base font-semibold text-zinc-800 transition disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white/[0.08] dark:text-zinc-100"
-        >
-          {oauthLoading === "google" ? (
-            <Loader2 aria-hidden="true" className="animate-spin" size={17} />
-          ) : (
-            <GoogleIcon />
-          )}
-          구글로 계속하기
-        </button>
-        {/* 카카오 노랑(#FEE500)은 카카오 로그인 버튼 가이드 필수색이라 그대로 둔다. */}
-        <button
-          type="button"
-          disabled={oauthLoading !== null}
-          onClick={() => handleOAuth("kakao")}
-          className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#FEE500] text-base font-semibold text-[#191919] transition disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {oauthLoading === "kakao" ? (
-            <Loader2 aria-hidden="true" className="animate-spin" size={17} />
-          ) : (
-            <KakaoIcon />
-          )}
-          카카오로 계속하기
-        </button>
-      </div>
+          {/* 카카오 노랑(#FEE500)은 카카오 로그인 버튼 가이드 필수색이라 그대로 둔다. */}
+          <button
+            type="button"
+            disabled={oauthLoading !== null}
+            onClick={() => handleOAuth("kakao")}
+            className="app-press inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#FEE500] text-base font-semibold text-[#191919] transition disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {oauthLoading === "kakao" ? (
+              <Loader2 aria-hidden="true" className="animate-spin" size={17} />
+            ) : (
+              <KakaoIcon />
+            )}
+            카카오로 계속하기
+          </button>
+        </div>
+        </>
+      )}
 
       <p className="mt-3 text-center text-xs text-muted">
         가입하거나 계속하면 만 14세 이상이며{" "}

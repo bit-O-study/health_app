@@ -47,3 +47,18 @@ describe("스토어 규정", () => {
     expect(read("android/app/src/main/AndroidManifest.xml")).not.toContain('"android.permission.ACCESS_BACKGROUND_LOCATION"');
   });
 });
+
+describe("아이폰 앱 — 로그인 방식", () => {
+  it("Apple 로그인이 준비되기 전까지는 구글·카카오 버튼을 숨긴다(지침 4.8)", () => {
+    const form = read("src/features/auth/components/auth-form.tsx");
+    expect(form).toContain('storePlatformFrom(navigator.userAgent) === "ios"');
+    expect(form).toContain("const hideSocial = hydrated && !APPLE_LOGIN");
+    expect(form).toContain("{hideSocial ? null : (");
+  });
+
+  it("처리방침에 지도 제공처와 Apple 건강을 밝힌다", () => {
+    const privacy = read("src/app/privacy/page.tsx");
+    expect(privacy).toContain("OpenStreetMap 재단");
+    expect(privacy).toContain("Apple 건강(HealthKit) 처리");
+  });
+});

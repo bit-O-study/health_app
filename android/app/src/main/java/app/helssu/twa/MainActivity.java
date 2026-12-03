@@ -295,14 +295,14 @@ public class MainActivity extends BridgeActivity {
             && "/callback".equals(uri.getPath())) {
             Uri.Builder callback = new Uri.Builder()
                 .scheme("https")
-                .authority("health-app-five-iota.vercel.app")
+                .authority("health.helthssu.co.kr")
                 .path("/auth/callback");
             appendQueryParameter(uri, callback, "code");
             appendQueryParameter(uri, callback, "next");
             appendQueryParameter(uri, callback, "error");
             callbackUrl = callback.build().toString();
         } else if ("https".equals(uri.getScheme())
-            && "health-app-five-iota.vercel.app".equals(uri.getHost())
+            && "health.helthssu.co.kr".equals(uri.getHost())
             && "/auth/callback".equals(uri.getPath())) {
             callbackUrl = uri.toString();
         } else {

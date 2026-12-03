@@ -36,7 +36,8 @@ cd android; .\gradlew.bat --no-daemon bundleRelease
 # 결과: android\app\build\outputs\bundle\release\app-release.aab
 ```
 
-다음에 올릴 때마다 `android/app/build.gradle` 의 `versionCode` 를 올린다(지금 12).
+다음에 올릴 때마다 `android/app/build.gradle` 의 `versionCode` 를 올린다(지금 13, 이름 1.0.12).
+**서명한 AAB: `releases/apk/2026-12-03/helssu-1.0.12-13.aab`** (로그인 뒤 앱 복귀 주소 수정 포함 — 1.0.11 은 올리지 말 것).
 워크트리에서 `cap sync` 하면 `capacitor.settings.gradle` 이 PC 전용 경로로 바뀌니 커밋하지 않는다.
 
 ## 운영 중에 지켜야 하는 것
@@ -46,14 +47,17 @@ cd android; .\gradlew.bat --no-daemon bundleRelease
 - 탈퇴 계정 30일 뒤 영구 삭제: 앱에는 배포됐지만 **서버 예약은 아직 등록하지 않았다**(아래). 등록 전에는 아무것도 지워지지 않는데, 화면·약관에는 30일 뒤 삭제한다고 안내하므로 **2027-01-01 전에 등록**해야 한다.
 - 2026-12-02 이전 탈퇴자는 자동 삭제하지 않는다. 요청이 오면 직접 지운다.
 
-## App Store — 아직 시작 전
+## App Store — 프로젝트는 준비됨, Mac 에서 빌드·제출만 남음 (2026-12-03)
 
-- [ ] Apple Developer 계정, Mac + Xcode (`ios/` 프로젝트가 아직 없다)
-- [ ] Apple 로그인 설정(Services ID·키·인증 서버 공급자) 후 `NEXT_PUBLIC_APPLE_LOGIN=1`
-- [ ] 탈퇴 시 Apple 토큰 해지 구현
+자세한 순서는 `IOS-BUILD.md`. 이 PC(Windows)에서는 빌드·서명을 못 해서 **Xcode 로 한 번도 빌드해 보지 않았다.**
+
+- [x] `ios/` 프로젝트 생성(권한 설명문, HealthKit, 개인정보 매니페스트, 아이콘·시작 화면, 로그인 앱 복귀)
+- [x] 아이폰 걸음수(Apple 건강) 자동 읽기
+- [ ] **Apple Developer 계정 + Mac + Xcode** (사람이 해야 함)
+- [ ] Apple 로그인 설정 후 `NEXT_PUBLIC_APPLE_LOGIN=1`, 탈퇴 시 Apple 토큰 해지 구현
 - [ ] 구독을 팔려면 애플 인앱결제(StoreKit) 구현(지금 iOS 앱에서는 판매를 숨김)
-- [ ] iOS 푸시(APNs)·백그라운드 러닝 구성
-- [ ] 심사 위험: 웹 주소를 그대로 띄우는 앱은 4.2(최소 기능)로 거절될 수 있다
+- [ ] iOS 푸시(APNs)·백그라운드 러닝은 플러그인이 없어 미구성
+- [ ] 심사 위험: 웹 주소를 그대로 띄우는 앱은 4.2(최소 기능)로 거절될 수 있다 → 심사 메모와 심사용 계정 필수
 
 ## 나중에
 

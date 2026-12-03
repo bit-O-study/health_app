@@ -25,6 +25,16 @@ import {
   type HealthConnectLike,
 } from "@/features/health/health-plugin";
 import { reportAppEvent } from "@/lib/observability/report-client";
+import { connectIosSteps, iosStepsConnected, readIosSteps } from "@/features/health/steps-ios";
+
+async function isIosApp(): Promise<boolean> {
+  try {
+    const { Capacitor } = await import("@capacitor/core");
+    return Capacitor.getPlatform() === "ios";
+  } catch {
+    return false;
+  }
+}
 
 const STEPS_READ = "Steps";
 /** 진입/동기화 시 함께 백필할 과거 일수(캘린더가 서울 날짜별로 채워지게). */
@@ -55,6 +65,15 @@ export function decideStepsState(avail: StepsAvail, steps: number): StepsState {
 /** Health Connect 사용 가능 + 걸음수 권한 보유 시 오늘 걸음수까지 읽는다. 액티비티는 안 띄움. */
 export async function getStepsState(): Promise<StepsState> {
   if (!(await isNative())) return decideStepsState("web", 0);
+
+  // 아이폰은 Apple 건강(HealthKit). 권한창은 버튼을 눌렀을 때만(자동으로 띄우지 않는다).
+  if (await isIosApp()) {
+    if (!iosStepsConnected()) return decideStepsState("no-perm", 0);
+    const byDay = await withTimeout(readIosSteps(), 5000, null);
+    if (!byDay) return decideStepsState("no-perm", 0);
+    const today = seoulYmdOf(new Date()) ?? "";
+    return { status: "granted", steps: byDay[today] ?? 0, byDay };
+  }
 
   const HC = await withTimeout(getHealthPlugin(), 4000, null);
   if (!HC) return decideStepsState("no-plugin", 0); // 네이티브인데 플러그인 없음/먹통 → 버튼
@@ -115,6 +134,12 @@ async function connectStepsInner(): Promise<ConnectResult> {
     }
   } catch {
     return { ok: false, reason: "Capacitor 로드 실패" };
+  }
+  if (await isIosApp()) {
+    const res = await connectIosSteps();
+    if (!res.ok) return res;
+    const today = seoulYmdOf(new Date()) ?? "";
+    return { ok: true, steps: res.byDay[today] ?? 0, byDay: res.byDay };
   }
   const HC = await getHealthPlugin();
   if (!HC) return { ok: false, reason: "Health Connect 플러그인 로드 실패" };

@@ -56,7 +56,7 @@ test("트레이너 전용 메뉴·처방 동의·본인 알림만 표시·이용
     await nav.getByRole("link",{name:"관리 알림",exact:true}).click();
     await expect(page.getByText(/회원 연결 해제 · 내 해제 알림/)).toBeVisible();
     await expect(page.getByText(/다른 트레이너 비밀/)).toHaveCount(0);
-    await expect(page.getByText("알림톡 · 발송 대기",{exact:true})).toBeVisible();
+    await expect(page.getByText("앱 알림으로 알림",{exact:true})).toBeVisible();
     await page.screenshot({path:info.outputPath("trainer-notifications.png"),fullPage:true});
     await dbQuery(`update pt_passes set status='canceled' where trainer_id=${uid}`,[email]);
     for(const route of ["members","prescriptions","notifications"]) { await page.goto(`/trainer/${route}`); await expect(page).toHaveURL(/settings\/trainer-pass/); }

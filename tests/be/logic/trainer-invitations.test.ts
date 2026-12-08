@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizePhone, validSharing } from "@/features/trainer/types";
-import { solapiMessage, solapiAuthorization, type Notification } from "@/features/trainer/solapi";
+import { solapiMessage, solapiAuthorization, inviteChannel, TRAINER_AUTO_MESSAGING, type Notification } from "@/features/trainer/solapi";
+import { readFileSync } from "node:fs";
 import { normalizeDock } from "@/features/launcher/home-preferences";
 describe("trainer invitations and home dock", () => {
   it("normalizes Korean mobile numbers and rejects malformed recipients", () => {
@@ -20,6 +21,19 @@ describe("trainer invitations and home dock", () => {
     expect(disconnect?.kakaoOptions?.variables).toEqual({"#{트레이너}":"테스트","#{회원}":"회원"});
     expect(disconnect?.kakaoOptions?.disableSms).toBe(true);
     expect(solapiAuthorization("key","secret","date","salt")).toMatch(/^HMAC-SHA256 apiKey=key, date=date, salt=salt, signature=[a-f0-9]{64}$/);
+  });
+  it("blocks Alimtalk/SMS sending and always invites by link (2026-12-08)", () => {
+    expect(TRAINER_AUTO_MESSAGING).toBe(false);
+    expect(inviteChannel()).toBe("KAKAO");
+    const actions = readFileSync("src/features/trainer/actions.ts", "utf8");
+    // 서버 액션이 발송 함수를 부르지 않고, 화면이 보낸 channel/phone 값도 쓰지 않는다.
+    expect(actions).not.toMatch(/dispatchTrainerNotification|notifyTrainer\(/);
+    expect(actions).not.toMatch(/text\("channel"\)|text\("phone"\)\.trim/);
+    for (const page of ["src/app/trainer/page.tsx", "src/features/trainer/section-page.tsx"]) {
+      const src = readFileSync(page, "utf8");
+      expect(src).not.toMatch(/name="channel"|value="ATA"|value="LMS"|type="tel"/);
+    }
+    expect(readFileSync("src/features/trainer/messaging.server.ts", "utf8")).toMatch(/if \(!TRAINER_AUTO_MESSAGING\) return/);
   });
   it("preserves four slots, clears duplicates, and recovers corrupt preferences", () => {
     expect(normalizeDock(["diet","diet",null,42])).toEqual(["diet",null,null,null]);

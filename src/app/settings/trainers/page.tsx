@@ -26,7 +26,7 @@ export default async function TrainerConnectionsPage() {
         </TrainerForm></div>
       </details>
     </section>)}
-    {!!notices?.length && <section className="app-card space-y-2 p-5"><h2 className="font-semibold">연결 삭제 알림</h2>{notices.map(note => <p key={note.id} className="text-sm">관리 권한은 해제됐어요. {note.status === "submitted" ? "알림톡은 발송 업체에 접수됐어요." : "알림톡은 발송 대기 또는 결과 확인 중이에요."}</p>)}</section>}
+    {!!notices?.length && <section className="app-card space-y-2 p-5"><h2 className="font-semibold">연결 삭제 알림</h2>{notices.map(note => <p key={note.id} className="text-sm">관리 권한은 해제됐어요. {note.status === "submitted" ? "알림톡은 발송 업체에 접수됐어요." : "트레이너에게 앱 알림으로 알렸어요."}</p>)}</section>}
     {!!notes?.length && <section className="app-card space-y-3 p-5"><h2 className="font-semibold">받은 운동 처방</h2>{notes.map(note => <p key={note.id} className="text-sm">{note.body}</p>)}</section>}
   </main></div>;
 }

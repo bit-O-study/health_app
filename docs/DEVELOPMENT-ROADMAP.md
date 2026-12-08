@@ -3173,3 +3173,9 @@
   - [대기] E2E `tests/e2e/diet-drawing.spec.ts` 3개 실행 — 개발용 Supabase 가 없어 로컬 실행 불가(작성만). 그림 업로드(food-photos 저장소) 실제 확인 포함.
   - [대기] 스키마 가드(test:schema) — DB 접속 불가로 미실행(스키마 변경 없음).
   - [대기] 한 줄 일기 저장 컬럼, 세트 제안, 주간 분석, 식사 시각 알림, 실기기(Android) 확인.
+
+## 2026-12-08 트레이너 알림톡 차단 → 링크 공유 (`feat/trainer-invite-link`)
+- [진행중] 사용자 결정: 알림톡은 못 보내니 막고 초대는 링크로.
+  - [완료] `src/features/trainer/solapi.ts` TRAINER_AUTO_MESSAGING=false·inviteChannel(), 발송 함수 즉시 반환, 서버 액션은 channel/phone 무시하고 링크 초대만, 관리자 재전송 차단, 초대 화면 2곳 선택지·번호 칸 제거, 해제 알림 문구를 앱 알림으로.
+  - [완료] 검증: trainer-actions·trainer-invitations 단위 11개 통과, tsc·lint 게이트 통과.
+  - [대기] E2E(trainer-invite-kakao, remaining-app-tabs 문구 갱신) — 개발용 DB 없어 미실행.

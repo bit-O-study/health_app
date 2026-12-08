@@ -30,9 +30,9 @@ export default async function TrainerPage({ searchParams }: { searchParams: Prom
   return <main className="app-container space-y-6 py-6"><div className="flex items-center justify-between"><div><Link href="/home" aria-label="헬쑤 홈" className="inline-flex min-h-11 items-center"><Logo size={40} wordClassName="text-2xl" /></Link><h1 className="sr-only">헬스 트레이너</h1></div><Link href="/settings/trainer-pass" className="text-sm text-brand">이용권 관리</Link></div>
     <section className="app-card space-y-4 p-5"><h2 className="font-semibold">회원 초대</h2>
       <p className="text-sm text-muted">회원이 초대 링크에서 공유 범위를 정하고 수락하면 연결돼요.</p>
-      <TrainerForm intent="invite" label="초대 보내기">
-        <label className="block text-sm">회원 휴대폰 번호<input type="tel" name="phone" required className="mt-1 min-h-11 w-full rounded-xl border border-line px-3" /></label>
-        <label className="block text-sm">발송 방법<select name="channel" className="mt-1 min-h-11 w-full rounded-xl border border-line px-3"><option value="ATA">카카오 알림톡</option><option value="LMS">문자</option></select></label>
+      {/* 알림톡·문자는 막아 둠(2026-12-08) — 링크를 만들어 카카오톡 공유·복사로 보낸다. */}
+      <TrainerForm intent="invite" label="초대 링크 만들기">
+        <p className="text-sm text-muted">링크는 7일 동안 쓸 수 있어요.</p>
       </TrainerForm>
     </section>
     <section className="space-y-3" data-testid="trainer-trends" data-period={period}>

@@ -1,10 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { solapiAuthorization, solapiMessage, type Notification } from "./solapi";
+import { TRAINER_AUTO_MESSAGING, solapiAuthorization, solapiMessage, type Notification } from "./solapi";
 
 /** Durable outbox: only a successful conditional claim sends, uncertain responses never auto-retry. */
 export async function dispatchTrainerNotification(id: string): Promise<string> {
+  if (!TRAINER_AUTO_MESSAGING) return "알림톡·문자 발송은 꺼져 있어요. 초대는 링크로 보내 주세요.";
   const db = createSupabaseAdminClient();
   const apiKey = process.env.SOLAPI_API_KEY;
   const secret = process.env.SOLAPI_API_SECRET;

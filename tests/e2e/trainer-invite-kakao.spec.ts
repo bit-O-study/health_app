@@ -11,8 +11,7 @@ const uid = `(select id from auth.users where lower(email)=lower($1))`;
 
 test("번호 없이 초대 링크를 만들어 카카오톡으로 보내고, 회원이 그 링크로 연결한다", async ({ page, browser }) => {
   test.skip(!hasDb, "needs DB fixtures");
-  // 발송 업체가 설정된 환경에서는 화면이 다르다(알림톡·문자 선택지가 같이 나온다).
-  test.skip(Boolean(process.env.SOLAPI_API_KEY), "requires messaging to be unconfigured");
+  // 2026-12-08: 알림톡·문자는 막아 둠 — 발송 업체 설정이 있어도 화면은 링크 공유뿐이다.
   test.setTimeout(180_000);
   const trainerEmail = await createOnboardedAccount(page);
   await dbQuery(
@@ -24,7 +23,8 @@ test("번호 없이 초대 링크를 만들어 카카오톡으로 보내고, 회
   await page.goto("/trainer/members", { waitUntil: "networkidle" });
   // 번호 칸도, 알림톡 선택도 없다 — 버튼 하나로 링크를 만든다.
   await expect(page.getByLabel("회원 휴대폰 번호")).toHaveCount(0);
-  await page.getByRole("button", { name: "초대 보내기", exact: true }).click();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await page.getByRole("button", { name: "초대 링크 만들기", exact: true }).click();
   await expect(page.getByRole("status").first()).toContainText("초대 링크를 만들었어요", { timeout: 20_000 });
 
   const share = page.getByTestId("trainer-invite-share");

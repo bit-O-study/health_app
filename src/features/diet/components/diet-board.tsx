@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNo
 import { useBackClose } from "@/lib/platform/use-back-close";
 import { useRouter } from "next/navigation";
 import {
+  Brush,
   Calendar,
   Camera,
   ChevronLeft,
@@ -55,7 +56,7 @@ import { useFoodSearch } from "@/features/diet/use-food-search";
 import { getEggServing, getEggPortion } from "@/features/diet/food-serving";
 import { MIN_FOOD_DB_QUERY } from "@/features/diet/food-db";
 import { uploadFoodPhoto } from "@/features/diet/upload-photo";
-import { MealScanForm } from "@/features/diet/components/meal-scanner";
+import { DrawingDiaryDialog } from "@/features/diet/components/drawing-diary";
 import type { MacroTarget } from "@/features/diet/calorie-target";
 import { QuickAddBar } from "@/features/diet/components/quick-add-bar";
 import {
@@ -107,7 +108,6 @@ export function DietBoard({
   target,
   mealPhotos,
   recent,
-  aiScanEnabled = false,
   view,
   footer,
   mealSkips = [],
@@ -122,7 +122,6 @@ export function DietBoard({
   mealPhotos: Record<Meal, string[]>;
   /** 최근 2주 식단 — '자주 먹는 것' 칩과 '그대로 담기' 의 재료. */
   recent: RecentFood[];
-  aiScanEnabled?: boolean;
   /** 끼니 목록 아래 카드(수분) — 상태를 나누지 않게 밖에서 만든 요소를 그대로 끼운다. */
   footer?: ReactNode;
 }) {
@@ -135,6 +134,8 @@ export function DietBoard({
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [hourMeal] = useState<Meal>(() => (date === today ? mealByHour(nowSeoulHHMM()) : "breakfast"));
   const [adding, setAdding] = useState<Meal | null>(null);
+  // 그림일기 — 그린 그림은 이 끼니의 식단 사진으로 들어간다.
+  const [drawing, setDrawing] = useState<Meal | null>(null);
   const [detail, setDetail] = useState<Meal | null>(null);
   const [skips, setSkips] = useState<string[]>(mealSkips);
   function toggleSkip(meal: Meal, on: boolean) {
@@ -480,9 +481,14 @@ export function DietBoard({
           onAdd={(meal, input) => { setSelectedMeal(meal); addFood(meal, input); }}
           onCopy={(meal, from) => { setSelectedMeal(meal); copyMeal(meal, from); }}
         />
-        <button type="button" onClick={() => { setSelectedMeal(active); setAdding(active); }} className="mt-2 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-brand text-sm font-semibold text-white dark:text-zinc-950">
-          <Plus size={16} aria-hidden="true" />음식 검색해서 담기
-        </button>
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <button type="button" onClick={() => { setSelectedMeal(active); setAdding(active); }} className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-brand text-sm font-semibold text-white dark:text-zinc-950">
+            <Plus size={16} aria-hidden="true" />음식 검색해서 담기
+          </button>
+          <button type="button" data-testid="open-drawing" onClick={() => { setSelectedMeal(active); setDrawing(active); }} className="flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-brand-soft px-4 text-sm font-semibold text-brand">
+            <Brush size={16} aria-hidden="true" />그림일기
+          </button>
+        </div>
       </section>
       {quickError ? (
         <p className="text-xs text-danger" role="alert">
@@ -498,6 +504,7 @@ export function DietBoard({
           isToday={isToday}
           onAddPhoto={(url) => addPhoto(detail, url)}
           onRemovePhoto={(url) => removePhoto(detail, url)}
+          onDraw={() => setDrawing(detail)}
           onSetTime={(hhmm) => setMealTime(detail, hhmm)}
           onClose={() => setDetail(null)}
           onAdd={() => setAdding(detail)}
@@ -515,11 +522,20 @@ export function DietBoard({
           recent={recent}
           date={date}
           isToday={isToday}
-          aiScanEnabled={aiScanEnabled}
           onAddPhoto={(url) => addPhoto(adding, url)}
           onRemovePhoto={(url) => removePhoto(adding, url)}
+          onDraw={() => setDrawing(adding)}
           onClose={() => setAdding(null)}
           onAdd={(input) => addFood(adding, input)}
+        />
+      ) : null}
+
+      {drawing ? (
+        <DrawingDiaryDialog
+          date={date}
+          initialMeal={drawing}
+          onSave={(meal, url) => { setSelectedMeal(meal); addPhoto(meal, url); }}
+          onClose={() => setDrawing(null)}
         />
       ) : null}
 
@@ -660,6 +676,7 @@ function MealDetailDialog({
   isToday,
   onAddPhoto,
   onRemovePhoto,
+  onDraw,
   onSetTime,
   onClose,
   onAdd,
@@ -673,6 +690,7 @@ function MealDetailDialog({
   isToday: boolean;
   onAddPhoto: (url: string) => void;
   onRemovePhoto: (url: string) => void;
+  onDraw: () => void;
   onSetTime: (hhmm: string) => void;
   onClose: () => void;
   onAdd: () => void;
@@ -789,6 +807,7 @@ function MealDetailDialog({
               photos={photos}
               onAdd={onAddPhoto}
               onRemove={onRemovePhoto}
+              onDraw={onDraw}
               isToday={isToday}
               label={`${MEAL_LABEL[meal]} 사진 (먼저 등록한 게 대표)`}
             />
@@ -1090,12 +1109,15 @@ function MultiPhotoPicker({
   photos,
   onAdd,
   onRemove,
+  onDraw,
   isToday = true,
   label = "사진(선택)",
 }: {
   photos: string[];
   onAdd: (url: string) => void;
   onRemove: (url: string) => void;
+  /** 사진 대신 그림일기로 그리기. */
+  onDraw?: () => void;
   isToday?: boolean;
   label?: string;
 }) {
@@ -1188,6 +1210,12 @@ function MultiPhotoPicker({
             className="hidden"
           />
         </label>
+        {onDraw ? (
+          <button type="button" onClick={onDraw} className={tile} aria-label="그림일기로 그리기" data-testid="photo-draw">
+            <Brush aria-hidden="true" size={20} />
+            <span className="text-xs font-semibold">그리기</span>
+          </button>
+        ) : null}
       </div>
       {err ? <p className="mt-1 text-xs text-red-500">{err}</p> : null}
     </div>
@@ -1397,11 +1425,11 @@ function AddFoodDialog({
   recent,
   date,
   isToday,
-  aiScanEnabled = false,
   onClose,
   onAdd,
   onAddPhoto,
   onRemovePhoto,
+  onDraw,
 }: {
   meal: Meal;
   items: FoodLog[];
@@ -1409,14 +1437,14 @@ function AddFoodDialog({
   recent: RecentFood[];
   date: string;
   isToday: boolean;
-  aiScanEnabled?: boolean;
   onClose: () => void;
   onAdd: (input: FoodInput) => void;
   onAddPhoto: (url: string) => void;
   onRemovePhoto: (url: string) => void;
+  onDraw: () => void;
 }) {
   useBackClose(true, onClose);
-  const [mode, setMode] = useState<"search" | "manual" | "ai">("search");
+  const [mode, setMode] = useState<"search" | "manual">("search");
   const [q, setQ] = useState("");
   const local = useFoodSearch("local", q, 200);
   const custom = useFoodSearch("custom", q, 250, 1);
@@ -1456,9 +1484,8 @@ function AddFoodDialog({
   );
   const addWithTime = (input: FoodInput) =>
     onAdd({ ...input, eatenAt: time || null });
-  const modes: Array<"search" | "manual" | "ai"> = aiScanEnabled
-    ? ["search", "manual", "ai"]
-    : ["search", "manual"];
+  // AI 사진 분석은 뺐다(2026-12-08, 호출마다 비용). 사진이 없으면 그림일기로.
+  const modes: Array<"search" | "manual"> = ["search", "manual"];
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`${MEAL_LABEL[meal]} 추가`} className="fixed inset-0 z-[70] m-0 flex flex-col bg-zinc-50 dark:bg-zinc-950">
@@ -1482,6 +1509,7 @@ function AddFoodDialog({
           photos={photos}
           onAdd={onAddPhoto}
           onRemove={onRemovePhoto}
+          onDraw={onDraw}
           isToday={isToday}
           label={`${MEAL_LABEL[meal]} 사진`}
         />
@@ -1535,19 +1563,12 @@ function AddFoodDialog({
                 : "border-transparent text-muted"
             }`}
           >
-            {m === "search" ? "검색" : m === "manual" ? "직접 입력" : "✨ AI 사진"}
+            {m === "search" ? "검색" : "직접 입력"}
           </button>
         ))}
       </div>
 
-      {mode === "ai" ? (
-        <MealScanForm
-          meal={meal}
-          onAdd={addWithTime}
-          onAddPhoto={onAddPhoto}
-          onClose={onClose}
-        />
-      ) : mode === "manual" ? (
+      {mode === "manual" ? (
         <ManualForm
           meal={meal}
           onSubmit={(input) => {
@@ -1575,7 +1596,7 @@ function AddFoodDialog({
               onChange={(e) => {
                 setQ(e.target.value);
               }}
-              placeholder="음식 검색 (예: 닭가슴살, 김치찌개)"
+              placeholder="음식 검색 (예: 닭가슴살, 초성 ㄷㄱㅅ)"
               aria-label="음식 검색"
               className="food-search-input h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-400 dark:text-zinc-100"
             />

@@ -9,7 +9,6 @@ import {
   getWaterEntries,
   getWaterForDate,
 } from "@/features/diet/data-access";
-import { isAiFeatureEnabled } from "@/features/coach/ai-access.server";
 import { dailyTarget } from "@/features/diet/calorie-target";
 import { addDaysYmd, seoulYmd } from "@/features/routine/data";
 import { getMealSkips } from "@/features/commitments/pledge-data";
@@ -52,7 +51,6 @@ export default async function DietPage({
     waterMl,
     waterEntries,
     recent,
-    aiScanEnabled,
     mealSkips,
   ] = await Promise.all([
     getUserProfile(),
@@ -62,7 +60,6 @@ export default async function DietPage({
     getWaterEntries(date),
     // 보고 있는 날 **이전** 2주 — 그날 이미 담은 걸 다시 추천하지 않으려고 date 미만.
     getRecentFoodLogs(addDaysYmd(date, -QUICK_FOOD_DAYS), date),
-    isAiFeatureEnabled("diet-photo-ai"),
     getMealSkips(date),
   ]);
   if (!profile) redirect("/onboarding");
@@ -86,7 +83,6 @@ export default async function DietPage({
         target={target}
         mealPhotos={mealPhotos}
         recent={recent}
-        aiScanEnabled={aiScanEnabled}
         footer={
           // 수분은 `DietBoard` 상태 밖에서 만든다 — 그쪽 낙관적 상태(수정 중인 음식 줄)와 섞이면
           // 예전처럼 편집이 깨진다. 칼로리·끼니가 주인공이라 맨 아래 한 장(2026-09-15 촘촘하게).

@@ -12,6 +12,11 @@ import {
   nowSeoulHHMM,
   quickFoodInput,
   rankQuickFoods,
+  roughFoodInput,
+  roughKcal,
+  ROUGH_CATEGORY,
+  ROUGH_LABEL,
+  ROUGH_SIZES,
   type RecentFood,
 } from "@/features/diet/quick-add";
 
@@ -47,7 +52,8 @@ export function QuickAddBar({
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const foods = useMemo(
-    () => rankQuickFoods(recent, { meal, today: date }),
+    // 대충 기록은 "자주 먹는 음식"이 아니다 — 아래 전용 버튼이 있다.
+    () => rankQuickFoods(recent, { meal, today: date }).filter((f) => f.category !== ROUGH_CATEGORY),
     [recent, meal, date],
   );
   const source = useMemo(() => lastMealOf(recent, meal), [recent, meal]);
@@ -102,6 +108,29 @@ export function QuickAddBar({
           })}
         </ul>
       )}
+
+      <div role="group" aria-label="대충 기록" className="mt-2 flex items-center gap-1.5">
+        <span className="shrink-0 text-xs text-muted">대충</span>
+        {ROUGH_SIZES.map((size) => {
+          const key = `rough-${size}`;
+          const done = added === key;
+          return (
+            <button
+              key={size}
+              type="button"
+              data-testid={key}
+              onClick={() => pick(key, roughFoodInput(meal, size, isToday ? nowSeoulHHMM() : null))}
+              aria-label={`${MEAL_LABEL[meal]} ${ROUGH_LABEL[size]} 먹음으로 대충 기록, 약 ${roughKcal(meal, size)}kcal`}
+              className={`app-press flex min-h-11 flex-1 flex-col items-center justify-center rounded-2xl text-xs font-semibold transition ${
+                done ? "bg-brand text-white dark:text-zinc-950" : "bg-zinc-100 text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-200"
+              }`}
+            >
+              {ROUGH_LABEL[size]}
+              <span className={done ? "opacity-80" : "font-normal text-muted"}>약 {roughKcal(meal, size)}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {source ? (
         <button

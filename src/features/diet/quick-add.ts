@@ -186,3 +186,32 @@ export function nowSeoulHHMM(): string {
     hour12: false,
   });
 }
+
+/**
+ * 대충 기록 — 음식 이름 없이 '적게/보통/많이'만 고른다(2026-12-08, AI 없이 빠른 기록).
+ * 귀찮은 날에도 끼니가 비지 않게 하는 게 목적이라 숫자는 대략값이다. 간식은 절반.
+ * 나중에 상세에서 이름·칼로리를 고치면 그대로 바뀐다.
+ */
+export type RoughSize = "small" | "medium" | "large";
+export const ROUGH_SIZES: RoughSize[] = ["small", "medium", "large"];
+export const ROUGH_LABEL: Record<RoughSize, string> = { small: "적게", medium: "보통", large: "많이" };
+export const ROUGH_CATEGORY = "대충 기록";
+
+export function roughKcal(meal: Meal, size: RoughSize): number {
+  const base = { small: 300, medium: 600, large: 900 }[size];
+  return meal === "snack" ? base / 2 : base;
+}
+
+export function roughFoodInput(meal: Meal, size: RoughSize, eatenAt?: string | null): FoodInput {
+  return {
+    meal,
+    name: `대충 기록 · ${ROUGH_LABEL[size]}`,
+    kcal: roughKcal(meal, size),
+    protein: null,
+    carbs: null,
+    fat: null,
+    amount: ROUGH_LABEL[size],
+    category: ROUGH_CATEGORY,
+    eatenAt: eatenAt ?? null,
+  };
+}

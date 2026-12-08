@@ -6,6 +6,7 @@
  * 빠른 기록·대략적인 칼로리 관리용.
  */
 
+import { isChosungQuery, matchesChosung } from "@/features/diet/hangul";
 import { WORLD_FOOD_ITEMS } from "@/features/diet/food-catalog-world";
 import {
   FOOD_CATEGORIES,
@@ -462,10 +463,11 @@ export function isKnownFood(name: string): boolean {
   return n.length > 0 && KNOWN_NAMES.has(n);
 }
 
-/** 이름·카테고리로 검색(공백 무시, 부분일치). 빈 검색어면 전체. */
+/** 이름·카테고리로 검색(공백 무시, 부분일치). 빈 검색어면 전체. 초성만 치면(ㄷㄱㅅ) 이름 초성으로. */
 export function searchFoods(query: string): FoodItem[] {
   const q = query.trim().toLowerCase().replace(/\s+/g, "");
   if (!q) return FOOD_ITEMS;
+  if (isChosungQuery(q)) return FOOD_ITEMS.filter((f) => matchesChosung(f.name, q));
   return FOOD_ITEMS.filter(
     (f) =>
       f.name.toLowerCase().replace(/\s+/g, "").includes(q) ||

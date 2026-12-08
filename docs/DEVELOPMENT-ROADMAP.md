@@ -3163,3 +3163,13 @@
   - [완료] 모바일 Edge/http://127.0.0.1:3128 두 계정: 권한·추월·상세점수·XP보존·완료취소·알림종/하단순위·320/360/430px 가로넘침 없음 검증. 실행별 테스트 계정2개 정리. 화면 이미지 육안 확인.
   - [완료] 구독 전 로그인 세션을 Realtime에 명시적으로 연결하고 효과별 고유 채널 적용. 인증된 DB 구독 및 실제 WebSocket postgres_changes 수신, 상대 운동 완료 후 추월 이벤트까지 모바일 E2E 통과(테스트33.7초/전체41.6초). 테스트 계정2개 삭제. 최종 변경 대상 린트 오류0, TypeScript 포함 프로덕션 빌드 통과.
 - [대기] 운영 배포·Android 실기기 검증.
+
+## 2026-12-08 식단 개편 — AI 없이 간편 기록 + 그림일기 (`feat/diet-renewal`)
+- [진행중] 사용자 요청: AI 는 비용 때문에 못 씀, AI 없이 간편 등록 + 그림판으로 그리는 그림일기(고퀄리티), 완성 그림은 식단 사진으로, 지우기·다운로드.
+  - [완료] 그림판 엔진 `src/features/diet/drawing/{logic,engine}.ts` + 화면 `components/drawing-diary.tsx`, 식단 담기 카드·끼니 상세·음식 추가의 사진 칸에 '그림일기/그리기' 진입.
+  - [완료] AI 사진 분석 제거(meal-scanner·meal-scan-actions·diet-ai-scan E2E 삭제, diet-photo-ai 디버그 스위치 삭제).
+  - [완료] 대충 기록(적게/보통/많이), 초성 검색.
+  - [완료] 검증: 단위 `diet-drawing`·`diet-quick-no-ai` 포함 tests/be/logic 559파일 4300개 통과(1 skip). tsc 통과. `tools/lint/check-lint.mjs` 새 에러 없음(전체 eslint 의 에러 1건은 main 의 workout-timer 기존 것). 브라우저(Pixel 7, 로컬 3151): 그림판 그리기·채우기 59ms·전체 지우기→되돌리기 복원·새로고침 후 임시 저장 복원·일기 한 장 PNG 다운로드 확인. 가짜 백엔드로 로그인한 /diet 에서 대충 기록 '보통' → food_logs 600kcal 저장, 그림일기 열고 닫기 확인.
+  - [대기] E2E `tests/e2e/diet-drawing.spec.ts` 3개 실행 — 개발용 Supabase 가 없어 로컬 실행 불가(작성만). 그림 업로드(food-photos 저장소) 실제 확인 포함.
+  - [대기] 스키마 가드(test:schema) — DB 접속 불가로 미실행(스키마 변경 없음).
+  - [대기] 한 줄 일기 저장 컬럼, 세트 제안, 주간 분석, 식사 시각 알림, 실기기(Android) 확인.

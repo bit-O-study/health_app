@@ -51,7 +51,7 @@ export async function trainerAction(_previous: TrainerResult, form: FormData): P
   // 연결을 끊으면 트레이너 앱 푸시(무료)로만 알린다 — 알림톡은 꺼 둠.
   if (intent === "disconnect" && typeof data === "string") await pushTrainerDisconnect(data).catch(() => {});
   // 링크 초대 — 서버가 보낼 것이 없다(발송 행 없음). 아래 버튼으로 트레이너가 직접 보낸다.
-  else if (intent === "invite") message = "초대 링크를 만들었어요. 카카오톡으로 보내거나 링크를 복사해 회원에게 전해 주세요.";
+  else if (intent === "invite") message = "초대 링크를 만들었어요. 링크를 복사하거나 공유해서 회원에게 전해 주세요.";
   for (const path of ["/home", "/trainer", "/settings/trainers", "/settings/trainer-pass", "/admin/trainers"]) revalidatePath(path);
   revalidatePath("/", "layout");
   if (intent === "accept") redirect("/settings/trainers");

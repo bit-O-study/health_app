@@ -28,8 +28,10 @@ test("번호 없이 초대 링크를 만들어 카카오톡으로 보내고, 회
   await expect(page.getByRole("status").first()).toContainText("초대 링크를 만들었어요", { timeout: 20_000 });
 
   const share = page.getByTestId("trainer-invite-share");
-  await expect(share.getByRole("button", { name: "카카오톡으로 보내기" })).toBeVisible();
+  // 2026-12-09: 카카오톡 보내기 버튼은 막았다 — 링크 복사·공유만.
+  await expect(share.getByRole("button", { name: "카카오톡으로 보내기" })).toHaveCount(0);
   await expect(share.getByRole("button", { name: "링크 복사" })).toBeVisible();
+  await expect(share.getByRole("button", { name: "링크 공유" })).toBeVisible();
   const link = await share.getByLabel("초대 링크 (7일 유효)").inputValue();
   expect(link).toMatch(/\/trainer\/invite\/[a-f0-9]{64}$/);
 

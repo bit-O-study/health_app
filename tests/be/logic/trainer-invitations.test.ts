@@ -33,6 +33,10 @@ describe("trainer invitations and home dock", () => {
       const src = readFileSync(page, "utf8");
       expect(src).not.toMatch(/name="channel"|value="ATA"|value="LMS"|type="tel"/);
     }
+    // 2026-12-09: 카카오톡 보내기(카카오 공유 카드)도 막았다.
+    const forms = readFileSync("src/features/trainer/forms.tsx", "utf8");
+    expect(forms).not.toMatch(/sendGroupInviteCard|loadKakao|카카오톡으로 보내기/);
+    expect(forms).toContain("링크 복사");
     expect(readFileSync("src/features/trainer/messaging.server.ts", "utf8")).toMatch(/if \(!TRAINER_AUTO_MESSAGING\) return/);
   });
   it("preserves four slots, clears duplicates, and recovers corrupt preferences", () => {

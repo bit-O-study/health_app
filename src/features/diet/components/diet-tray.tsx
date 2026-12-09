@@ -4,11 +4,11 @@ import Link from "next/link";
 
 import { addDaysYmd } from "@/features/routine/data";
 import { MEAL_LABEL, MEALS, type Meal } from "@/features/diet/meal";
-import { MEAL_ART } from "@/features/diet/components/meal-art";
+import { EMPTY_PLATE, MEAL_ART, MEAL_COLOR } from "@/features/diet/components/meal-art";
 import { stripDays } from "@/features/diet/meal-slot";
 
-/** 칼로리 막대에서 끼니를 나누는 색 — 그림과 같은 계열. */
-const MEAL_BAR: Record<Meal, string> = { breakfast: "#f2b01e", lunch: "#2f6fb0", dinner: "#e0482e", snack: "#4f9d4a" };
+/** 칼로리 막대에서 끼니를 나누는 색 — 접시에 칠한 크레용과 같은 색. */
+const MEAL_BAR = MEAL_COLOR;
 /** 식판 칸 너비 — 엇갈려 놓는다. */
 const SPAN: Record<Meal, string> = { breakfast: "col-span-2", lunch: "col-span-3", dinner: "col-span-3", snack: "col-span-2" };
 
@@ -139,7 +139,8 @@ export function MealTray({ meals, current, onOpen, onSelect }: { meals: TrayMeal
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo} alt={`${MEAL_LABEL[meal]} 대표사진`} loading="lazy" decoding="async" className="mt-5 h-16 w-full rounded-2xl object-cover" />
             ) : (
-              <span className={`mt-4 [&_svg]:h-16 [&_svg]:w-16 ${recorded || now ? "" : "[&_svg]:opacity-30 [&_svg]:grayscale"}`}>{MEAL_ART[meal]}</span>
+              // 빈 접시 안(2026-12-09): 먹은 끼니는 끼니 색이 칠해진 접시, 빈 끼니는 점선 접시와 '+'.
+              <span className="mt-4 [&_svg]:h-16 [&_svg]:w-16">{recorded ? MEAL_ART[meal] : EMPTY_PLATE}</span>
             )}
             {recorded ? (
               <>

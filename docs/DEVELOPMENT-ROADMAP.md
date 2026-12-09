@@ -3187,6 +3187,6 @@
   - [대기] E2E `diet-drawing.spec.ts` 앱 UA 다운로드(개발용 DB 없어 미실행), 안드로이드 실기기 확인.
 
 ## 2026-12-09 식판 손그림 + 트레이너 초대 카카오 공유 제거 (`feat/meal-art-handdrawn`)
-- [완료] `meal-art.tsx` 끼니 그림 4개를 연필 선·크레용 결 손그림으로. 단위 `meal-art-handdrawn` 3개.
+- [완료] `meal-art.tsx` 음식 그림 제거 → 빈 접시 B안(먹은 끼니 색 접시·빈 끼니 점선 접시), `diet-tray.tsx` 연결·막대 색 공유. 단위 `meal-art-handdrawn` 5개.
 - [완료] `trainer/forms.tsx` 카카오톡으로 보내기 제거, 링크 복사·공유만. 단위 `trainer-invitations`·E2E `trainer-invite-kakao` 갱신.
 - [완료] 검증: 단위 전체 통과, tsc·린트 통과. [대기] 실기기·E2E(개발용 DB 없음).

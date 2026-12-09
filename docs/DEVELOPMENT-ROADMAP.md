@@ -3179,3 +3179,9 @@
   - [완료] `src/features/trainer/solapi.ts` TRAINER_AUTO_MESSAGING=false·inviteChannel(), 발송 함수 즉시 반환, 서버 액션은 channel/phone 무시하고 링크 초대만, 관리자 재전송 차단, 초대 화면 2곳 선택지·번호 칸 제거, 해제 알림 문구를 앱 알림으로.
   - [완료] 검증: trainer-actions·trainer-invitations 단위 11개 통과, tsc·lint 게이트 통과.
   - [대기] E2E(trainer-invite-kakao, remaining-app-tabs 문구 갱신) — 개발용 DB 없어 미실행.
+
+## 2026-12-09 앱에서 그림일기 다운로드 (`feat/drawing-app-download`)
+- [진행중] 앱 WebView 는 blob: 다운로드 불가 → 서버 메모리에 10분 맡겼다가 https 첨부파일로.
+  - [완료] `src/features/diet/drawing/download-store.ts`, `src/app/api/diet/drawing-download/route.ts`, 그림일기 다운로드 링크의 앱 분기.
+  - [완료] 검증: `diet-drawing-download` 단위 6개(본인만·10분·PNG만·파일명·API 401/400/200/404) 포함 전체 4307 통과, tsc·린트 통과.
+  - [대기] E2E `diet-drawing.spec.ts` 앱 UA 다운로드(개발용 DB 없어 미실행), 안드로이드 실기기 확인.

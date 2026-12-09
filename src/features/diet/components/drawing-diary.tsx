@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Download, Loader2, Redo2, Share2, Undo2, X } from "lucide-react";
 
 import { useBackClose } from "@/lib/platform/use-back-close";
 import { MEAL_LABEL, MEALS, type Meal } from "@/features/diet/meal";
 import { uploadFoodPhoto } from "@/features/diet/upload-photo";
+import { isNativeApp } from "@/lib/platform/is-native-app";
 import { DrawingEngine, renderDiaryPage, toBlob } from "@/features/diet/drawing/engine";
 import {
   BRUSHES,
@@ -351,6 +352,25 @@ export function DrawingDiaryDialog({
     }
   }
 
+  /**
+   * 앱(안드로이드 WebView)은 blob: 주소를 내려받지 못한다 — 다운로드 관리자는 https 만 받는다.
+   * 앱에서는 그림을 서버에 잠깐(10분, 메모리) 맡기고 https 주소로 받게 한다. 브라우저는 그대로 blob.
+   */
+  async function downloadInApp(e: MouseEvent<HTMLAnchorElement>) {
+    if (!preview || !(isNativeApp() || /\bwv\b/.test(navigator.userAgent))) return;
+    e.preventDefault();
+    setError(null);
+    try {
+      const res = await fetch(`/api/diet/drawing-download?name=${encodeURIComponent(preview.name)}`, { method: "POST", headers: { "Content-Type": "image/png" }, body: preview.file });
+      const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!res.ok || !body.url) throw new Error(body.error ?? "다운로드를 준비하지 못했어요.");
+      window.location.href = body.url;
+    } catch (err) {
+      setPreview(null);
+      setError(err instanceof Error ? err.message : "다운로드를 준비하지 못했어요.");
+    }
+  }
+
   const canShare = typeof navigator !== "undefined" && !!preview && !!navigator.canShare?.({ files: [preview.file] });
   const brushSize = tool === "fill" ? null : sizes[tool];
 
@@ -451,7 +471,7 @@ export function DrawingDiaryDialog({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={preview.src} alt="다운로드할 그림" className="max-h-[60dvh] w-full rounded-xl border border-[#e3dac6] object-contain" />
             <div className="flex gap-2">
-              <a href={preview.src} download={preview.name} data-testid="drawing-download" className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2a2620] text-sm font-semibold text-[#fffdf6]">
+              <a href={preview.src} download={preview.name} onClick={downloadInApp} data-testid="drawing-download" className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2a2620] text-sm font-semibold text-[#fffdf6]">
                 <Download aria-hidden="true" size={16} />다운로드
               </a>
               {canShare ? (

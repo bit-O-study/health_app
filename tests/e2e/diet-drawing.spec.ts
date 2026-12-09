@@ -92,3 +92,29 @@ test("대충 기록: 이름 없이 '보통'을 누르면 약 600kcal 로 담긴�
     return rows.map((r) => `${r.name}:${Math.round(Number(r.kcal))}`);
   }, { timeout: 10000 }).toEqual(["대충 기록 · 보통:600"]);
 });
+
+test("그림일기: 앱(WebView)에서는 서버를 거쳐 https 로 내려받는다", async ({ browser }) => {
+  test.skip(!hasDb, "needs .env.test.local DB creds");
+  // 안드로이드 WebView UA(wv) — 앱의 다운로드 관리자는 blob: 을 못 받는다(2026-12-09).
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 915 },
+    userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 7; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36",
+  });
+  try {
+    const page = await context.newPage();
+    await signUpAndOnboard(page);
+    await page.goto("/diet", { waitUntil: "networkidle" });
+    await page.getByTestId("open-drawing").click();
+    await scribble(page);
+    await page.getByTestId("drawing-diary").getByRole("button", { name: "그림 다운로드" }).click();
+    const download = page.waitForEvent("download");
+    const posted = page.waitForResponse(r => r.url().includes("/api/diet/drawing-download?name=") && r.request().method() === "POST");
+    await page.getByTestId("drawing-download").click();
+    expect((await posted).status()).toBe(200);
+    const file = await download;
+    expect(file.url()).toMatch(/^https?:\/\/[^/]+\/api\/diet\/drawing-download\?t=[a-f0-9]{48}$/);
+    expect(file.suggestedFilename()).toMatch(/^식단그림-\d{4}-\d{2}-\d{2}\.png$/);
+  } finally {
+    await context.close();
+  }
+});

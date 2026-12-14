@@ -91,7 +91,8 @@ describe("카카오 지도 손으로 움직이기", () => {
   it("끌면 따라가기를 멈추고, 따라갈 때만 가운데로 옮긴다", () => {
     expect(kakao).toContain('"dragstart"');
     expect(kakao).toContain("if (fol) map.setCenter(center)");
-    expect(map).toContain("onUserMove={() => setFollow(false)}");
+    expect(map).toContain("onUserMove={userMoved}");
+    expect(kakao).toContain('"dragend"');
   });
 
   it("확대는 +/- 버튼이 바뀔 때만 — 두 손가락 확대를 되돌리지 않는다", () => {
@@ -100,7 +101,12 @@ describe("카카오 지도 손으로 움직이기", () => {
 
   it("'내 위치' 버튼으로 다시 따라가기", () => {
     expect(map).toContain('data-testid="map-recenter"');
-    expect(map).toContain("setFollow(true)");
+    expect(map).toContain("onClick={recenter}");
+  });
+
+  it("손을 떼고 8초 지나면 저절로 다시 GPS 를 따라간다", () => {
+    expect(map).toContain("export const RESUME_FOLLOW_MS = 8_000;");
+    expect(map).toContain("setTimeout(() => setFollow(true), RESUME_FOLLOW_MS)");
   });
 
   it("위 상태 표시줄이 끌기를 가로막지 않는다", () => {

@@ -104,6 +104,8 @@ export function KakaoRunMap({ apiKey, points, position, signal, zoom, follow, on
       maps.event.addListener(map, "tilesloaded", () => { loaded = true; });
       // 손으로 끌면 따라가기를 멈춘다 — 안 그러면 다음 위치(약 1초)에 바로 제자리로 돌아간다.
       maps.event.addListener(map, "dragstart", () => moveRef.current());
+      // 손을 뗀 때부터 다시 세도록 끝날 때도 알린다(부모가 몇 초 뒤 따라가기를 되살린다).
+      maps.event.addListener(map, "dragend", () => moveRef.current());
       timer = window.setTimeout(() => { if (!loaded && !cancelled) failRef.current(); }, KAKAO_LOAD_TIMEOUT_MS);
       api.current = { maps, map, lines: [], me: null, kms: [], kmCount: 0, zoom: z, follow: true };
       observer = new ResizeObserver(() => map.relayout());

@@ -10,6 +10,8 @@ import { KakaoRunMap } from "./kakao-run-map";
 const KAKAO_KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? "";
 
 const noSubscribe = () => () => {};
+/** 지도를 손으로 끈 뒤 다시 내 위치를 따라가기까지. */
+export const RESUME_FOLLOW_MS = 8_000;
 
 function readFallbackUntil(): number | null {
   try { return parseFallbackUntil(window.localStorage.getItem(KAKAO_FALLBACK_KEY)); } catch { return null; }
@@ -27,8 +29,17 @@ export function LiveRunMap({ points, position, signal }: { points: readonly GeoP
   const [tileError, setTileError] = useState(false);
   // 서버에서는 아무 지도도 안 받는다(null) — 고르기 전에 오픈소스 지도를 먼저 받아 버리지 않게.
   const [kakaoDown, setKakaoDown] = useState(false);
-  // 카카오 지도는 손으로 끌 수 있다. 끌면 따라가기를 멈추고 '내 위치' 버튼으로 되돌린다.
+  // 카카오 지도는 손으로 끌 수 있다. 끌면 잠깐 따라가기를 멈추고, 손을 떼고 RESUME_FOLLOW_MS 가
+  // 지나면(또는 '내 위치'를 누르면) 다시 GPS 를 따라간다 — 뛰는 중에 지도가 멈춰 있으면 안 된다.
   const [follow, setFollow] = useState(true);
+  const resumeTimer = useRef(0);
+  const userMoved = () => {
+    setFollow(false);
+    window.clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => setFollow(true), RESUME_FOLLOW_MS);
+  };
+  const recenter = () => { window.clearTimeout(resumeTimer.current); setFollow(true); };
+  useEffect(() => () => window.clearTimeout(resumeTimer.current), []);
   const provider: MapProvider | null = useSyncExternalStore(
     noSubscribe,
     () => (kakaoDown ? "osm" : chooseMapProvider({ key: KAKAO_KEY, fallbackUntil: readFallbackUntil(), now: Date.now() })),
@@ -71,7 +82,7 @@ export function LiveRunMap({ points, position, signal }: { points: readonly GeoP
   const radius = center ? Math.min(80, (position?.acc ?? 0) / (156543.03 * Math.cos(center.lat * Math.PI / 180) / 2 ** zoom)) : 0;
   return (
     <div ref={container} data-testid="live-run-map" data-map-provider={provider ?? "pending"} aria-label="실시간 GPS 이동 경로" className="relative h-full w-full overflow-hidden bg-[#dfe8d8] text-zinc-800">
-      {provider === "kakao" && center ? <KakaoRunMap apiKey={KAKAO_KEY} points={points} position={center} signal={signal} zoom={zoom} follow={follow} onUserMove={() => setFollow(false)} onFail={kakaoFailed} /> : null}
+      {provider === "kakao" && center ? <KakaoRunMap apiKey={KAKAO_KEY} points={points} position={center} signal={signal} zoom={zoom} follow={follow} onUserMove={userMoved} onFail={kakaoFailed} /> : null}
       {tiles.map(tile => (
         // The tile server provides cached 256px raster tiles, not optimizable content images.
         // eslint-disable-next-line @next/next/no-img-element
@@ -114,7 +125,7 @@ export function LiveRunMap({ points, position, signal }: { points: readonly GeoP
       {!center ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center"><MapPin className="h-7 w-7 text-emerald-700" /><p className="text-sm leading-5">위치를 찾으면<br />지도가 표시돼요</p></div> : null}
       {provider === "osm" && tileError ? <p role="status" className="absolute inset-x-2 top-14 rounded-xl bg-white/95 p-2 text-center text-xs leading-4">지도 연결을 확인해 주세요.<br />GPS 경로 기록은 계속됩니다.</p> : null}
       <div className="absolute bottom-14 right-3 flex flex-col gap-2">
-        {provider === "kakao" && !follow ? <button type="button" aria-label="내 위치로" data-testid="map-recenter" onClick={() => setFollow(true)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-emerald-700 shadow-md ring-1 ring-black/5"><LocateFixed size={18} /></button> : null}
+        {provider === "kakao" && !follow ? <button type="button" aria-label="내 위치로" data-testid="map-recenter" onClick={recenter} className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-emerald-700 shadow-md ring-1 ring-black/5"><LocateFixed size={18} /></button> : null}
         <button type="button" aria-label="지도 확대" disabled={zoom >= 18} onClick={() => setZoom(z => Math.min(18, z + 1))} className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 disabled:opacity-30"><Plus size={18} /></button>
         <button type="button" aria-label="지도 축소" disabled={zoom <= 13} onClick={() => setZoom(z => Math.max(13, z - 1))} className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 disabled:opacity-30"><Minus size={18} /></button>
       </div>

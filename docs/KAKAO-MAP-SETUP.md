@@ -7,17 +7,17 @@
 
 | 항목 | 상태 |
 |---|---|
-| 앱 키 | `NEXT_PUBLIC_KAKAO_JS_KEY` — 카카오톡 공유에 쓰던 JavaScript 키를 그대로 씀. 새 키 필요 없음 |
-| 카카오맵 사용 설정 | **켜져 있음** — 등록된 주소에서 지도 그림까지 받아짐 |
-| 등록된 사이트 주소 | `https://health-app-five-iota.vercel.app` (옛 주소)만 됨 |
-| **운영 주소** `https://health.helthssu.co.kr` | **미등록** — 카카오가 `domain mismatched` 로 거절 → 지금은 오픈소스 지도로 넘어감 |
-| 로컬 `http://localhost:3000` | 미등록 (개발 중 확인용으로 필요하면 등록) |
+| 앱 키 | `NEXT_PUBLIC_KAKAO_JS_KEY` — 콘솔 플랫폼 키의 JavaScript 키 중 이름 **"헬쑤"** (Default JS Key 아님). 새 키 필요 없음 |
+| 카카오맵 사용 설정 | 켜져 있음, 앱 목록에 "카카오맵 무료 쿼터" 표시 |
+| JS SDK 도메인 | **두 JavaScript 키 모두** `https://health.helthssu.co.kr` 등록 완료(12-15) — 운영 주소에서 지도 그림까지 받아짐 확인 |
+| 로컬 | "헬쑤" 키는 `http://localhost:3100` 만 등록, `localhost:3000` 은 거절 |
 
-## 해야 할 일 — 사이트 주소 등록 (5분)
+## 주소를 새로 등록할 때 — 사이트 주소 등록 (5분)
 
 1. https://developers.kakao.com 로그인 → 위 **내 애플리케이션** → 헬쑤 앱 선택
-2. 왼쪽 **앱 설정 → 플랫폼** (새 콘솔에서는 **앱 → 플랫폼 키 → JavaScript 키**의 사이트 도메인)
-3. **Web 플랫폼 → 사이트 도메인**에 한 줄씩 추가하고 저장
+2. 왼쪽 **앱 → 플랫폼 키** → **JavaScript 키** 중 "헬쑤"(필요하면 Default JS Key 도 같이) → **더보기 → 수정**
+   - REST API 키 수정 화면이 아니다(그건 로그인용).
+3. **JavaScript SDK 도메인**에 한 줄씩 추가하고 **저장**
    - `https://health.helthssu.co.kr`
    - (선택) `http://localhost:3000` — 개발 PC 에서 지도 확인용
 4. 끝. 앱 다시 빌드·배포할 필요 없음. 실외 런닝 화면을 다시 열면 카카오맵이 뜬다.

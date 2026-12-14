@@ -76,7 +76,7 @@ test("하단 탭 라벨은 좁은 폰(360px)에서도 11px 이상", async ({ pag
   test.skip(!hasDb, "needs .env.test.local DB creds");
   await page.setViewportSize({ width: 360, height: 740 });
   await createOnboardedAccount(page);
-  // 가장 긴 라벨이 있는 운동 앱에서 잰다(오늘·루틴·홈·운동찾기·런닝 기록).
+  // 가장 긴 라벨이 있는 운동 앱에서 잰다(오늘·루틴·홈·운동찾기·운동 기록).
   await page.goto("/routine", { waitUntil: "networkidle" });
 
   const label = page

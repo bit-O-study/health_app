@@ -46,7 +46,7 @@ test("홈: 가운데 홈 칸과 설정이 있고, 운동탭엔 설정이 없다(
   await expect(nav.getByRole("link").nth(1)).toHaveText("루틴");
   await expect(nav.getByRole("link").nth(2)).toHaveText("홈");
   await expect(nav.getByRole("link").nth(3)).toHaveText("운동찾기");
-  await expect(nav.getByRole("link").nth(4)).toHaveText("런닝 기록");
+  await expect(nav.getByRole("link").nth(4)).toHaveText("운동 기록"); // 런닝 기록은 2026-12-15 런닝 앱으로
 
   // 가운데 홈 1탭으로 런처 복귀.
   await nav.getByRole("link").nth(2).click();

@@ -3190,3 +3190,7 @@
 - [완료] `meal-art.tsx` 음식 그림 제거 → 빈 접시 B안(먹은 끼니 색 접시·빈 끼니 점선 접시), `diet-tray.tsx` 연결·막대 색 공유. 단위 `meal-art-handdrawn` 5개.
 - [완료] `trainer/forms.tsx` 카카오톡으로 보내기 제거, 링크 복사·공유만. 단위 `trainer-invitations`·E2E `trainer-invite-kakao` 갱신.
 - [완료] 검증: 단위 전체 통과, tsc·린트 통과. [대기] 실기기·E2E(개발용 DB 없음).
+
+## 2026-12-15 런닝 앱 분리 (`feat/running-app`)
+- [완료] `src/features/launcher/apps.ts` 런닝 앱(운동 앱보다 앞 — /routine 접두사 충돌 방지), 운동 앱 4번째 칸 '운동 기록'.
+- [완료] 단위 `launcher-apps` 갱신·추가(런닝 경로 매칭·하단바·운동 앱에서 제외), 전체 4313 통과, tsc·린트 통과. E2E 4개 갱신(launcher-home·tab-brand-meal-running·home-tab·home-layout), 미실행(개발용 DB 없음).

@@ -31,7 +31,7 @@ import type { LucideIcon } from "lucide-react";
  * 한가운데에 직접 끼워 넣는다. 앱이 실수로 홈을 빠뜨리는 일이 구조적으로 불가능하다.
  *
  * 🔴 **하단바 4칸은 '입구'일 뿐이고, 기능이 4개라는 뜻이 아니다.**
- * 지금도 `/jog`·`/running`·`/plan/muscle` 은 하단바에 없고 화면 안에서 들어간다 —
+ * 지금도 `/jog`·`/plan/muscle` 은 하단바에 없고 화면 안에서 들어간다 —
  * 그 방식 그대로다. 운동 기능 34개 전수 대조는
  * `docs/ui-launcher-review-2026-09-20.html` 06장 참고.
  */
@@ -99,13 +99,30 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     { href: "/trainer/notifications", label: "관리 알림", icon: Bell },
   ], debugFlag: "trainer-pass" },
   {
+    // 런닝(2026-12-15 사용자 요청) — 운동 앱 안에 있던 런닝을 따로 떼어 낸 앱.
+    // 🔴 운동 앱보다 **앞**에 둔다 — 운동 앱이 `/routine` 을 가져가서, 뒤에 두면
+    //   `/routine/running-records` 가 운동 앱으로 잡힌다(먼저 걸리는 앱이 이긴다).
+    // 런닝 화면(`/running`)·힐링 런닝(`/jog`)은 풀스크린이라 하단바가 숨는다.
+    id: "running",
+    label: "런닝",
+    icon: Footprints,
+    tone: "bg-gradient-to-br from-lime-400 to-green-600",
+    home: "/routine/running-records",
+    owns: ["/routine/running-records", "/running", "/jog"],
+    tabs: [
+      { href: "/running", label: "런닝 시작", icon: Footprints, match: (p) => p === "/running" || p === "/jog" },
+      { href: "/routine/running-records", label: "런닝 기록", icon: ChartColumn },
+    ],
+  },
+  {
     id: "workout",
     label: "운동",
     icon: Flame,
     tone: "bg-gradient-to-br from-orange-400 to-red-500",
     home: "/routine",
     // /plan/* 는 루틴 등록·오늘만 바꾸기·근육별 선택이라 전부 운동 앱이다.
-    owns: ["/routine", "/plan", "/exercises", "/conditioning", "/jog", "/running"],
+    // 런닝은 2026-12-15 자기 앱(런닝)으로 나갔다.
+    owns: ["/routine", "/plan", "/exercises", "/conditioning"],
     tabs: [
       {
         href: "/routine",
@@ -120,13 +137,8 @@ export const LAUNCHER_APPS: LauncherApp[] = [
         match: (p) => p.startsWith("/plan") || p.startsWith("/settings/routine"),
       },
       { href: "/exercises", label: "운동찾기", icon: Search },
-      {
-        href: "/routine/running-records",
-        label: "런닝 기록",
-        icon: Footprints,
-        // 성장 그래프·내 운동 점수 — 설정 깊숙이 묻혀 있던 화면을 1탭으로 꺼낸다.
-        match: (p) => p.startsWith("/routine/running-records"),
-      },
+      // 런닝 기록 칸은 런닝 앱으로 갔다 — 그 자리는 이미 있던 '나의 운동 기록' 화면.
+      { href: "/routine/records", label: "운동 기록", icon: ClipboardList },
     ],
   },
   {

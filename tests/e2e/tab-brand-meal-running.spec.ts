@@ -25,10 +25,10 @@ test("브랜드 헤더·식단 통합 입력·런닝 기록·캘린더 전용 �
     await expect(dialog).toHaveCount(0);
   }
   await page.screenshot({ path: testInfo.outputPath("diet.png"), fullPage: true });
-  await page.goto("/routine", { waitUntil: "networkidle" });
+  // 런닝은 2026-12-15 자기 앱 — 런처의 '런닝' 아이콘으로 들어간다.
+  await page.goto("/home", { waitUntil: "networkidle" });
   const nav = page.getByRole("navigation", { name: "주요 메뉴" });
-  await expect(nav.getByRole("link", { name: "기록", exact: true })).toHaveCount(0);
-  await nav.getByRole("link", { name: "런닝 기록", exact: true }).click();
+  await page.locator('[data-app="running"]').click();
   await expect(page).toHaveURL(/\/routine\/running-records/);
   await expect(nav.getByRole("link", { name: "런닝 기록" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "이달 요약" })).toContainText("5.00km");

@@ -118,12 +118,27 @@ describe("경로 → 앱 매칭", () => {
       "/exercises",
       "/exercises/incline-dumbbell-press",
       "/conditioning/12",
-      "/jog",
-      "/running",
+      "/routine/records",
     ];
     for (const path of workoutPaths) {
       expect(appForPath(path)?.id, `${path} 가 운동 앱이 아니다`).toBe("workout");
     }
+  });
+
+  it("런닝은 자기 앱(2026-12-15) — 운동 앱의 /routine 밑에 있는 기록도 런닝 앱으로 간다", () => {
+    for (const path of ["/running", "/running?mode=outdoor", "/jog", "/routine/running-records", "/routine/running-records/abc"]) {
+      expect(appForPath(path.split("?")[0])?.id, path).toBe("running");
+    }
+    const running = LAUNCHER_APPS.find((a) => a.id === "running")!;
+    expect(running.label).toBe("런닝");
+    expect(running.debugFlag).toBeUndefined(); // 모두에게 보인다
+    expect(running.tabs.map((t) => t.label)).toEqual(["런닝 시작", "런닝 기록"]);
+    // 런닝 앱 하단바: 런닝 시작 · 홈 · 런닝 기록
+    expect(bottomTabsForPath("/routine/running-records").map((t) => t.label)).toEqual(["런닝 시작", "홈", "런닝 기록"]);
+    const workout = LAUNCHER_APPS.find((a) => a.id === "workout")!;
+    expect(workout.owns).not.toContain("/running");
+    expect(workout.owns).not.toContain("/jog");
+    expect(workout.tabs.some((t) => t.href.includes("running"))).toBe(false);
   });
 
   it("각 앱의 홈 경로는 자기 앱으로 잡힌다", () => {
@@ -177,8 +192,10 @@ describe("탭 활성 판정", () => {
     expect(isTabActive(plan, "/settings/routine")).toBe(true);
     expect(isTabActive(plan, "/routine")).toBe(false);
 
-    // 설정 속에 묻혀 있던 성장 그래프·내 운동 점수를 '기록' 칸이 데려온다.
-    expect(isTabActive(record, "/routine/running-records")).toBe(true);
+    // 런닝 기록이 런닝 앱으로 나간 자리 — '운동 기록'(2026-12-15).
+    expect(record.label).toBe("운동 기록");
+    expect(isTabActive(record, "/routine/records")).toBe(true);
+    expect(isTabActive(record, "/routine/running-records")).toBe(false);
     expect(isTabActive(record, "/settings/score")).toBe(false);
   });
 

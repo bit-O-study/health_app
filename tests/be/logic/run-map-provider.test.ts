@@ -83,3 +83,34 @@ describe("지도 화면 연결", () => {
     expect(kakao).toContain("s.onerror");
   });
 });
+
+describe("카카오 지도 손으로 움직이기", () => {
+  const map = readFileSync("src/features/running/components/live-run-map.tsx", "utf8");
+  const kakao = readFileSync("src/features/running/components/kakao-run-map.tsx", "utf8");
+
+  it("끌면 따라가기를 멈추고, 따라갈 때만 가운데로 옮긴다", () => {
+    expect(kakao).toContain('"dragstart"');
+    expect(kakao).toContain("if (fol) map.setCenter(center)");
+    expect(map).toContain("onUserMove={() => setFollow(false)}");
+  });
+
+  it("확대는 +/- 버튼이 바뀔 때만 — 두 손가락 확대를 되돌리지 않는다", () => {
+    expect(kakao).toContain("if (z !== a.zoom)");
+  });
+
+  it("'내 위치' 버튼으로 다시 따라가기", () => {
+    expect(map).toContain('data-testid="map-recenter"');
+    expect(map).toContain("setFollow(true)");
+  });
+
+  it("위 상태 표시줄이 끌기를 가로막지 않는다", () => {
+    expect(map).toContain("pointer-events-none absolute inset-x-3 top-3");
+  });
+});
+
+describe("카카오 지도 층이 버튼을 덮지 않는다", () => {
+  it("지도 칸이 자기 층(z-0)을 만들어 카카오 내부 z-index 가 +/-·내 위치 버튼 위로 못 올라온다", () => {
+    const kakao = readFileSync("src/features/running/components/kakao-run-map.tsx", "utf8");
+    expect(kakao).toContain('className="absolute inset-0 z-0"');
+  });
+});

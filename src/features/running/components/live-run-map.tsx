@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { MapPin, Minus, Plus } from "lucide-react";
+import { LocateFixed, MapPin, Minus, Plus } from "lucide-react";
 import type { GeoPoint } from "../geo";
 import { headingOf, kmMarkers, mapPixel, nearbyPixel } from "../live-map-geometry";
 import { KAKAO_FALLBACK_KEY, chooseMapProvider, fallbackUntil, parseFallbackUntil, type MapProvider } from "../map-provider";
@@ -27,6 +27,8 @@ export function LiveRunMap({ points, position, signal }: { points: readonly GeoP
   const [tileError, setTileError] = useState(false);
   // 서버에서는 아무 지도도 안 받는다(null) — 고르기 전에 오픈소스 지도를 먼저 받아 버리지 않게.
   const [kakaoDown, setKakaoDown] = useState(false);
+  // 카카오 지도는 손으로 끌 수 있다. 끌면 따라가기를 멈추고 '내 위치' 버튼으로 되돌린다.
+  const [follow, setFollow] = useState(true);
   const provider: MapProvider | null = useSyncExternalStore(
     noSubscribe,
     () => (kakaoDown ? "osm" : chooseMapProvider({ key: KAKAO_KEY, fallbackUntil: readFallbackUntil(), now: Date.now() })),
@@ -69,7 +71,7 @@ export function LiveRunMap({ points, position, signal }: { points: readonly GeoP
   const radius = center ? Math.min(80, (position?.acc ?? 0) / (156543.03 * Math.cos(center.lat * Math.PI / 180) / 2 ** zoom)) : 0;
   return (
     <div ref={container} data-testid="live-run-map" data-map-provider={provider ?? "pending"} aria-label="실시간 GPS 이동 경로" className="relative h-full w-full overflow-hidden bg-[#dfe8d8] text-zinc-800">
-      {provider === "kakao" && center ? <KakaoRunMap apiKey={KAKAO_KEY} points={points} position={center} signal={signal} zoom={zoom} onFail={kakaoFailed} /> : null}
+      {provider === "kakao" && center ? <KakaoRunMap apiKey={KAKAO_KEY} points={points} position={center} signal={signal} zoom={zoom} follow={follow} onUserMove={() => setFollow(false)} onFail={kakaoFailed} /> : null}
       {tiles.map(tile => (
         // The tile server provides cached 256px raster tiles, not optimizable content images.
         // eslint-disable-next-line @next/next/no-img-element
@@ -106,12 +108,13 @@ export function LiveRunMap({ points, position, signal }: { points: readonly GeoP
           <circle r={10} fill={signal ? "#059669" : "#71717a"} stroke="white" strokeWidth={4} />
         </g> : null}
       </svg> : null}
-      <div className="absolute inset-x-3 top-3 flex justify-center">
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex justify-center">
         <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold shadow-sm ring-1 ring-black/5"><span className={`h-1.5 w-1.5 rounded-full ${signal ? "bg-emerald-500" : "bg-zinc-400"}`} />{signal ? "실시간 경로" : "GPS 연결 대기"}</span>
       </div>
       {!center ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center"><MapPin className="h-7 w-7 text-emerald-700" /><p className="text-sm leading-5">위치를 찾으면<br />지도가 표시돼요</p></div> : null}
       {provider === "osm" && tileError ? <p role="status" className="absolute inset-x-2 top-14 rounded-xl bg-white/95 p-2 text-center text-xs leading-4">지도 연결을 확인해 주세요.<br />GPS 경로 기록은 계속됩니다.</p> : null}
       <div className="absolute bottom-14 right-3 flex flex-col gap-2">
+        {provider === "kakao" && !follow ? <button type="button" aria-label="내 위치로" data-testid="map-recenter" onClick={() => setFollow(true)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-emerald-700 shadow-md ring-1 ring-black/5"><LocateFixed size={18} /></button> : null}
         <button type="button" aria-label="지도 확대" disabled={zoom >= 18} onClick={() => setZoom(z => Math.min(18, z + 1))} className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 disabled:opacity-30"><Plus size={18} /></button>
         <button type="button" aria-label="지도 축소" disabled={zoom <= 13} onClick={() => setZoom(z => Math.max(13, z - 1))} className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-black/5 disabled:opacity-30"><Minus size={18} /></button>
       </div>

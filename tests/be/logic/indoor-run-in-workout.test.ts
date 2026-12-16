@@ -83,7 +83,7 @@ describe("화면 연결", () => {
     expect(gate).not.toContain("RunningGame");
     expect(gate).not.toContain("setMode(");
     expect(gate).toContain("return <OutdoorRun onExit={exitToHome}");
-    expect(gate).toContain('RUNNING_APP_HOME = "/routine/running-records"');
+    expect(gate).toContain('RUNNING_APP_HOME = "/run"');
     const page = read("src/app/running/page.tsx");
     expect(page).not.toContain("initialMode");
   });

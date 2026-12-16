@@ -4,9 +4,11 @@ import { ChevronLeft, ChevronRight, Footprints } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { seoulYmd } from "@/features/routine/data";
-import { getRunSessionsRange } from "@/features/running/run-history-data";
+import { getAllRunLite, getRunSessionsRange } from "@/features/running/run-history-data";
+import { runBests } from "@/features/running/run-app-view";
 import { RunHistoryList } from "@/features/running/components/run-history-list";
 import {
+  formatRunClock,
   formatRunDuration,
   formatRunKm,
   formatRunPaceShort,
@@ -33,10 +35,13 @@ export default async function RunningRecordsPage({ searchParams }: { searchParam
   const month = resolveRunMonth((await searchParams).m, today);
   const range = monthRange(month);
   const prevRange = monthRange(shiftMonth(month, -1));
-  const [rows, prevRows] = await Promise.all([
+  const [rows, prevRows, allRuns] = await Promise.all([
     getRunSessionsRange(range.from, range.to),
     getRunSessionsRange(prevRange.from, prevRange.to),
+    getAllRunLite(),
   ]);
+  // 개인 최고(지금까지 전체) — 5K 최고·최장 거리·최고 페이스(2026-12-16).
+  const bests = runBests(allRuns);
   const totals = summarizeRuns(rows);
   const delta = runMonthDelta(totals.distanceM, summarizeRuns(prevRows).distanceM);
   const weeks = runMonthWeeks(month, rows, today);
@@ -78,6 +83,19 @@ export default async function RunningRecordsPage({ searchParams }: { searchParam
             </li>
           ))}
         </ol>
+      </section>
+
+      <section aria-label="개인 최고 기록" className="grid grid-cols-3 gap-2" data-testid="run-bests">
+        {[
+          ["5K 최고", bests.best5kSec === null ? "—" : formatRunClock(bests.best5kSec)],
+          ["최장 거리", bests.longestM === null ? "—" : `${formatRunKm(bests.longestM)}km`],
+          ["최고 페이스", formatRunPaceShort(bests.bestPaceSecPerKm)],
+        ].map(([label, value]) => (
+          <div key={label} className="app-card px-2 py-3 text-center">
+            <p className="text-xs text-muted">{label}</p>
+            <p className="mt-0.5 text-base font-bold tabular-nums">{value}</p>
+          </div>
+        ))}
       </section>
 
       <section className="space-y-4" aria-label="주별 런닝 기록">

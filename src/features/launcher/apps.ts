@@ -15,6 +15,7 @@ import {
   Search,
   Sparkles,
   Target,
+  Trophy,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -107,11 +108,14 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     label: "런닝",
     icon: Footprints,
     tone: "bg-gradient-to-br from-lime-400 to-green-600",
-    home: "/routine/running-records",
-    owns: ["/routine/running-records", "/running", "/jog"],
+    // 2026-12-16: 하단바 달리기 · 기록 · (홈) · 함께 · 도전. 첫 화면은 '달리기'(/run) — 이번 주 거리·목표·GPS·시작.
+    home: "/run",
+    owns: ["/run", "/routine/running-records", "/running", "/jog"],
     tabs: [
-      { href: "/running", label: "런닝 시작", icon: Footprints, match: (p) => p === "/running" || p === "/jog" },
-      { href: "/routine/running-records", label: "런닝 기록", icon: ChartColumn },
+      { href: "/run", label: "달리기", icon: Footprints, match: (p) => p === "/run" || p === "/running" || p === "/jog" },
+      { href: "/routine/running-records", label: "기록", icon: ChartColumn },
+      { href: "/run/together", label: "함께", icon: Users },
+      { href: "/run/challenge", label: "도전", icon: Trophy },
     ],
   },
   {

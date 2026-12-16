@@ -6,6 +6,7 @@ import {
 } from "@/lib/supabase/server";
 import type { RunHistoryRow } from "@/features/running/run-history-summary";
 import type { RunRoutePoint } from "@/features/running/run-session";
+import type { RunLite } from "@/features/running/run-app-view";
 
 type DbRunRow = {
   id: string;
@@ -84,4 +85,26 @@ export async function getRunSession(id: string): Promise<RunSessionDetail | null
     endedAt: row.ended_at,
     route: Array.isArray(row.route_points) ? (row.route_points as RunRoutePoint[]) : [],
   };
+}
+
+/**
+ * 지금까지 달린 기록 전부를 가볍게(날짜·거리·시간·페이스만) — 개인 최고·연속 주·배지 계산용(2026-12-16).
+ * 경로·심박은 싣지 않는다. 오래 쓴 사람도 수천 줄이라 한 번에 읽어도 된다(최대 5,000줄).
+ */
+export async function getAllRunLite(): Promise<RunLite[]> {
+  const user = await getCurrentUser();
+  if (!user) return [];
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("run_sessions")
+    .select("for_date, distance_m, duration_sec, pace_sec_per_km")
+    .eq("user_id", user.id)
+    .order("for_date", { ascending: false })
+    .limit(5_000);
+  return ((data ?? []) as { for_date: string; distance_m: number; duration_sec: number; pace_sec_per_km: number | null }[]).map((r) => ({
+    forDate: r.for_date,
+    distanceM: Number(r.distance_m) || 0,
+    durationSec: Number(r.duration_sec) || 0,
+    paceSecPerKm: r.pace_sec_per_km == null ? null : Number(r.pace_sec_per_km),
+  }));
 }

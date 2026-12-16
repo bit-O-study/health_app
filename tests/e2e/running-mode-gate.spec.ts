@@ -52,14 +52,14 @@ test("예전 주소 ?mode=indoor 로 와도 실외 런닝으로 연다(실내 �
   await ctx.close();
 });
 
-test("시작 화면의 '나가기'는 런닝 앱 첫 화면(런닝 기록)으로", async ({ browser }) => {
+test("시작 화면의 '나가기'는 런닝 앱 첫 화면(달리기 /run)으로", async ({ browser }) => {
   const ctx = await mobile(browser);
   const page = await ctx.newPage();
   await page.goto("/running", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "야외 런닝", exact: true })).toBeVisible({ timeout: 5000 });
   await page.getByRole("button", { name: /나가기/ }).click();
-  // 첫 이동은 개발 서버가 화면을 처음 만드느라 느릴 수 있다. 로그인 안 한 테스트라 기록 화면이
-  // 로그인으로 보낼 수도 있다 — 기록 화면 주소를 거쳐 가면(next=) 둘 다 맞다.
-  await expect(page).toHaveURL(/running-records/, { timeout: 60_000 });
+  // 첫 이동은 개발 서버가 화면을 처음 만드느라 느릴 수 있다. 로그인 안 한 테스트라 달리기 화면이
+  // 로그인으로 보낼 수 있다(redirect=/run) — 어느 쪽이든 /run 으로 가려 한 것이 맞다.
+  await expect(page).toHaveURL(/\/run$|redirect=(%2F|\/)run/, { timeout: 60_000 });
   await ctx.close();
 });

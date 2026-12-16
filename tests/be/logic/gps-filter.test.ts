@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BRIDGE_MAX_MS, addPoint, bridgeTrack, emptyTrack, haversineMeters, type GeoPoint } from "@/features/running/geo";
 import { GPS_FILTER, emptyGpsFilter, filterFix } from "@/features/running/gps-filter";
-import { GPS_LOG_MAX, gpsLogFile, parseGpsLogFile, pushGpsLog, syncGpsLogSwitch } from "@/features/running/gps-log";
+import { GPS_LOG_MAX, gpsLogFile, parseGpsLogFile, pushGpsLog, syncGpsLogSwitch, type GpsLogFix } from "@/features/running/gps-log";
 import { SCENARIOS, score, simulate } from "./helpers/gps-sim";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -129,7 +129,7 @@ describe("GPS 원본 기록", () => {
   });
 
   it("2시간치를 넘으면 앞부분을 버리고, 파일은 다시 읽힌다", () => {
-    let log = Array.from({ length: GPS_LOG_MAX }, (_, i) => ({ lat: 37.5, lng: 127, t: i, acc: 5, speedMps: 3 }));
+    let log: GpsLogFix[] = Array.from({ length: GPS_LOG_MAX }, (_, i) => ({ lat: 37.5, lng: 127, t: i, acc: 5, speedMps: 3 }));
     log = pushGpsLog(log, { lat: 37.5000001234, lng: 127, t: 99_999, acc: 5.55, speedMps: null });
     expect(log).toHaveLength(GPS_LOG_MAX);
     expect(log[0].t).toBe(1);

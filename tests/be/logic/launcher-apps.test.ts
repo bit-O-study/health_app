@@ -126,15 +126,16 @@ describe("경로 → 앱 매칭", () => {
   });
 
   it("런닝은 자기 앱(2026-12-15) — 운동 앱의 /routine 밑에 있는 기록도 런닝 앱으로 간다", () => {
-    for (const path of ["/running", "/running?mode=outdoor", "/jog", "/routine/running-records", "/routine/running-records/abc"]) {
+    for (const path of ["/run", "/run/together", "/run/challenge", "/running", "/running?mode=outdoor", "/jog", "/routine/running-records", "/routine/running-records/abc"]) {
       expect(appForPath(path.split("?")[0])?.id, path).toBe("running");
     }
     const running = LAUNCHER_APPS.find((a) => a.id === "running")!;
     expect(running.label).toBe("런닝");
     expect(running.debugFlag).toBeUndefined(); // 모두에게 보인다
-    expect(running.tabs.map((t) => t.label)).toEqual(["런닝 시작", "런닝 기록"]);
-    // 런닝 앱 하단바: 런닝 시작 · 홈 · 런닝 기록
-    expect(bottomTabsForPath("/routine/running-records").map((t) => t.label)).toEqual(["런닝 시작", "홈", "런닝 기록"]);
+    // 2026-12-16: 런닝 앱 하단바 달리기 · 기록 · 홈 · 함께 · 도전, 첫 화면은 달리기(/run).
+    expect(running.home).toBe("/run");
+    expect(running.tabs.map((t) => t.label)).toEqual(["달리기", "기록", "함께", "도전"]);
+    expect(bottomTabsForPath("/routine/running-records").map((t) => t.label)).toEqual(["달리기", "기록", "홈", "함께", "도전"]);
     const workout = LAUNCHER_APPS.find((a) => a.id === "workout")!;
     expect(workout.owns).not.toContain("/running");
     expect(workout.owns).not.toContain("/jog");

@@ -107,13 +107,19 @@ test("운동 기능이 새 구조에서 하나도 사라지지 않는다", async
   await expect(page).toHaveURL(/\/routine\/records$/);
   await expect(page.getByRole("heading", { name: "나의 운동 기록" })).toBeVisible();
 
-  // 런닝 앱 — 런처의 '런닝' 아이콘, 하단바는 런닝 시작 · 홈 · 런닝 기록.
+  // 런닝 앱 — 런처의 '런닝' 아이콘, 첫 화면은 달리기(2026-12-16). 하단바는 달리기 · 기록 · 홈 · 함께 · 도전.
   await page.goto("/home", { waitUntil: "networkidle" });
   await page.locator('[data-app="running"]').click();
-  await expect(page).toHaveURL(/\/routine\/running-records$/);
-  await expect(nav.getByRole("link", { name: "런닝 기록", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(nav.getByRole("link", { name: "런닝 시작", exact: true })).toHaveAttribute("href", "/running");
+  await expect(page).toHaveURL(/\/run$/);
+  await expect(nav.getByRole("link", { name: "달리기", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("run-home-start")).toBeVisible();
+  for (const [name, href] of [["기록", "/routine/running-records"], ["함께", "/run/together"], ["도전", "/run/challenge"]]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  }
   await expect(nav.getByRole("link", { name: "오늘", exact: true })).toHaveCount(0);
+  await nav.getByRole("link", { name: "기록", exact: true }).click();
+  await expect(page).toHaveURL(/\/routine\/running-records$/);
+  await expect(page.getByTestId("run-bests")).toBeVisible();
   await expect(page.getByRole("region", { name: "이달 요약" })).toBeVisible();
 
   // 하단바에 없는 기능들 — 예전처럼 직접 들어갈 수 있어야 한다.

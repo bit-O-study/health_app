@@ -7,8 +7,8 @@ import { Smartphone } from "lucide-react";
 import { OutdoorRun } from "@/features/running/outdoor-run";
 import { saveRunContext, type RunContext } from "@/features/running/run-context";
 
-/** 런닝 앱 첫 화면(기록) — 실외 런닝 '나가기'가 돌아가는 곳. */
-export const RUNNING_APP_HOME = "/routine/running-records";
+/** 런닝 앱 첫 화면(달리기) — 실외 런닝 '나가기'가 돌아가는 곳. */
+export const RUNNING_APP_HOME = "/run";
 
 /**
  * 런닝 앱의 '런닝 시작' — **실외 런닝(GPS)만** 연다(2026-12-15).

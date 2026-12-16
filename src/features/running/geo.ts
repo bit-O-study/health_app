@@ -55,13 +55,10 @@ export function addPoint(
   const d = haversineMeters(prev, p);
   const dt = Math.max(0.001, (p.t - prev.t) / 1000);
   const mps = d / dt;
-  // 지터(너무 짧음)·점프(너무 빠름)는 무시 — 표본만 쌓고 누적은 그대로.
+  // 지터(너무 짧음)·점프(너무 빠름)는 무시 — 거리도, 지도 선도 그대로.
+  // (2026-12-16 전엔 버린 점도 선(points)에는 넣어서, 튄 점이 선을 꺾고 제자리 흔들림이 선을 지저분하게 했다.)
   if (d < MIN_SEG_M || mps > MAX_SPEED_MPS) {
-    return {
-      track: { ...track, points: [...track.points, p] },
-      addedM: 0,
-      instMps: 0,
-    };
+    return { track, addedM: 0, instMps: 0 };
   }
   const totalMeters = track.totalMeters + d;
   return {
@@ -128,6 +125,25 @@ export function runIntensityFromSpeed(kmh: number): number {
 export function reanchorTrack(track: RunTrack, p: GeoPoint): RunTrack {
   const anchor = { ...p, breakBefore: true };
   return { ...track, points: [...track.points, anchor], lastMovingPoint: anchor };
+}
+
+/** 신호가 끊겼다 다시 잡혔을 때 곧은 거리를 더해 줄 최대 공백·속도(달리기로 말이 되는 만큼만). */
+export const BRIDGE_MAX_MS = 120_000;
+export const BRIDGE_MAX_MPS = 7;
+
+/**
+ * 신호가 끊겼다(터널·고층 빌딩 사이) 다시 잡혔을 때 — 끊긴 동안 달린 곧은 거리를 더한다.
+ * 선은 이어 그리지 않는다(breakBefore). 공백이 너무 길거나 달리기로 불가능한 속도면 reanchorTrack 처럼 거리 없이 옮긴다.
+ * 일시정지 뒤 다시 시작은 이 함수가 아니라 reanchorTrack(멈춘 동안 간 거리는 넣지 않는다).
+ */
+export function bridgeTrack(track: RunTrack, p: GeoPoint): RunTrack {
+  const prev = track.lastMovingPoint;
+  if (!prev) return reanchorTrack(track, p);
+  const dtMs = p.t - prev.t;
+  const d = haversineMeters(prev, p);
+  if (dtMs <= 0 || dtMs > BRIDGE_MAX_MS || d / (dtMs / 1000) > BRIDGE_MAX_MPS) return reanchorTrack(track, p);
+  const anchor = { ...p, breakBefore: true };
+  return { points: [...track.points, anchor], totalMeters: track.totalMeters + d, lastMovingPoint: anchor };
 }
 
 /**

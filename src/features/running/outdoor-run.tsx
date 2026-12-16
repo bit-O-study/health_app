@@ -8,6 +8,7 @@ import { emptySpeed, updateSpeed, currentSpeedKmh, SPEED_EXPIRES_MS } from "./ru
 import {
   addPoint,
   avgPaceSecPerKm,
+  bridgeTrack,
   emptyTrack,
   formatDistanceKm,
   formatDuration,
@@ -54,6 +55,16 @@ import {
 import { readRunContext, saveRunContext } from "@/features/running/run-context";
 import { buzz, readVoicePref, speak, writeVoicePref } from "@/features/running/voice";
 import { RunFinishSummary } from "@/features/running/components/run-finish-summary";
+import { emptyGpsFilter, filterFix } from "@/features/running/gps-filter";
+import {
+  GPS_LOG_LAST_KEY,
+  gpsLogFile,
+  pushGpsLog,
+  syncGpsLogSwitch,
+  type GpsLogFix,
+} from "@/features/running/gps-log";
+
+const GPS_WARMING_TEXT = "정확한 위치를 잡는 중이에요. 잡히면 그 자리부터 선을 그려요.";
 
 type Phase = "checking" | "intro" | "playing" | "done" | "error";
 type Metrics = { meters: number; kmh: number; elapsedSec: number };
@@ -109,6 +120,12 @@ export function OutdoorRun({
 
   const trackRef = useRef<RunTrack>(emptyTrack());
   const speedRef = useRef(emptySpeed());
+  // GPS 거르기·부드럽게(gps-filter) — 화면의 내 위치·달린 선·거리는 모두 거른 좌표로.
+  const gpsFilterRef = useRef(emptyGpsFilter());
+  // GPS 원본 기록(켰을 때만) — 끝나면 이 휴대폰에 남기고 내려받기 링크를 보인다.
+  const gpsLogOnRef = useRef(false);
+  const gpsLogRef = useRef<GpsLogFix[]>([]);
+  const [gpsLogUrl, setGpsLogUrl] = useState<string | null>(null);
   const [mapPosition, setMapPosition] = useState<GeoPoint | null>(null);
   const [mapRoute, setMapRoute] = useState<GeoPoint[]>([]);
   const lastMoveTsRef = useRef(0);
@@ -188,12 +205,27 @@ export function OutdoorRun({
 
   function onFix(fix: GeoFix) {
     if (!watchWantedRef.current) return;
-    const p: GeoPoint = { lat: fix.lat, lng: fix.lng, t: fix.t, acc: fix.accuracy ?? undefined };
+    const raw: GeoPoint = { lat: fix.lat, lng: fix.lng, t: fix.t, acc: fix.accuracy ?? undefined };
+    if (gpsLogOnRef.current) {
+      gpsLogRef.current = pushGpsLog(gpsLogRef.current, { lat: fix.lat, lng: fix.lng, t: fix.t, acc: fix.accuracy, speedMps: fix.speedMps });
+    }
+    // 신호 막대는 받은 좌표 그대로(거른 것과 상관없이 GPS 가 지금 얼마나 정확한지).
+    lastFixRef.current = { acc: fix.accuracy, at: fix.t };
+    const filtered = filterFix(gpsFilterRef.current, raw, fix.speedMps);
+    gpsFilterRef.current = filtered.state;
+    if (filtered.reason === "warming") {
+      // 출발 전 정확한 위치 기다리는 중 — 지도는 대충 위치라도 보여 주고, 선·거리는 아직.
+      setMapPosition(raw);
+      setSignalLost(GPS_WARMING_TEXT);
+      return;
+    }
+    if (!filtered.point) return; // 튄 점·흐린 좌표는 버린다.
+    const p = filtered.point;
+    const relocated = filtered.reason === "relocated";
     const previous = speedRef.current.last;
     const result = updateSpeed(speedRef.current, { ...p, speedMps: fix.speedMps }, Date.now());
     if (!result.accepted) return;
     speedRef.current = result.state;
-    lastFixRef.current = { acc: fix.accuracy, at: fix.t };
     setMapPosition(p);
     setSignalLost(null);
     const kmh = currentSpeedKmh(result.state, Date.now());
@@ -204,9 +236,12 @@ export function OutdoorRun({
     }
     const beforeMeters = trackRef.current.totalMeters;
     const gap = previous && p.t - previous.t > SPEED_EXPIRES_MS;
-    if (reanchorRef.current || gap || (fix.speedMps === 0 && trackRef.current.lastMovingPoint)) {
+    if (reanchorRef.current || relocated || (fix.speedMps === 0 && trackRef.current.lastMovingPoint)) {
       trackRef.current = reanchorTrack(trackRef.current, p);
       reanchorRef.current = false;
+    } else if (gap) {
+      // 터널·고층 빌딩 사이로 끊겼다 다시 잡힘 — 끊긴 동안 달린 곧은 거리를 더한다(선은 끊어서).
+      trackRef.current = bridgeTrack(trackRef.current, p);
     } else {
       trackRef.current = addPoint(trackRef.current, p).track;
     }
@@ -323,6 +358,10 @@ export function OutdoorRun({
     hasMovedRef.current = false;
     reanchorRef.current = false;
     speedRef.current = emptySpeed();
+    gpsFilterRef.current = emptyGpsFilter();
+    gpsLogOnRef.current = syncGpsLogSwitch(window.location.search, window.localStorage);
+    gpsLogRef.current = [];
+    setGpsLogUrl(null);
     setMapPosition(restored?.route.at(-1) ?? null);
     setMapRoute(restored?.route ?? []);
     lastFixRef.current = null;
@@ -341,6 +380,7 @@ export function OutdoorRun({
     setCheckpoint(null);
     persistCheckpoint(0);
     setPhase("playing");
+    setSignalLost(GPS_WARMING_TEXT);
     watchWantedRef.current = true;
 
     // 네이티브: 백그라운드에서도 유지되는 위치 추적. 웹: 포그라운드 watchPosition.
@@ -389,6 +429,15 @@ export function OutdoorRun({
   function finish() {
     stopAll();
     setSignalLost(null);
+    if (gpsLogOnRef.current && gpsLogRef.current.length) {
+      const file = gpsLogFile(gpsLogRef.current, Date.now());
+      try {
+        window.localStorage.setItem(GPS_LOG_LAST_KEY, file);
+      } catch {
+        /* 저장 공간이 모자라도 내려받기는 된다 */
+      }
+      setGpsLogUrl(URL.createObjectURL(new Blob([file], { type: "application/json" })));
+    }
     const endedAt = Date.now();
     const meters = trackRef.current.totalMeters;
     // 달린 시간 — 멈춘 시간은 빼고. 서버엔 '끝 − 달린 시간'을 시작으로 보내 저장 시간에서도 빠지게.
@@ -584,6 +633,16 @@ export function OutdoorRun({
           records={outcome?.records}
           onConfirm={() => setPhase("intro")}
         />
+      ) : null}
+      {phase === "done" && gpsLogUrl ? (
+        <a
+          href={gpsLogUrl}
+          download={`helthssu-gps-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`}
+          data-testid="gps-log-download"
+          className="absolute left-1/2 top-[calc(env(safe-area-inset-top)+12px)] z-50 -translate-x-1/2 rounded-full bg-zinc-900/85 px-4 py-2 text-xs font-semibold text-white"
+        >
+          GPS 원본 내려받기
+        </a>
       ) : null}
     </div>
   );

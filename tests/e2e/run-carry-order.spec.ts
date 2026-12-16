@@ -8,7 +8,7 @@ import { silenceDevOverlay } from "./helpers/dev-overlay";
  * 런닝 이어하기 · 운동 순서 정리(2026-10-28, 설계 https://claude.ai/artifact/Q6xK7mJ8RFjjPStSsDmpE3).
  * - 같은 루틴(오늘과 부위 묶음이 같은 날 — 가슴+등)이 돌아오면 그날 뛴 값(25분·9.5·2%)으로 운동모드가
  *   채워진다. 더 최근이어도 다른 루틴(가슴만) 날 값(30분·7·0)은 쓰지 않는다. 날짜 표시는 없다(무료).
- * - 오늘 운동 관리의 '지난번처럼 달리기'도 같은 루틴 날의 런닝 모드 설정(실내 5km)으로 연다(무료).
+ * - (오늘 운동 관리의 '지난번처럼 달리기'는 2026-12-15 에 뺐다 — 없는지만 본다.)
  * - 가슴 3개 연속 → '순서 정리'. 무료는 잠금, 라이트는 오늘만 적용(루틴 position 그대로) → 되돌리기.
  */
 const daysAgo = (today: string, n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -93,13 +93,9 @@ test("무료: 마무리 런닝이 지난번 값으로 이어지고, 지난번처
   await expect(locked.getByRole("link", { name: "라이트 알아보기" })).toBeVisible();
   await page.getByRole("dialog", { name: "운동 순서 정리" }).getByRole("button", { name: "닫기" }).click();
 
-  // 지난번처럼 달리기: 이 루틴 일차의 실내 · 5km · 마무리로 → 바로 런닝 모드(그 설정으로).
+  // '지난번처럼 달리기'는 2026-12-15 에 뺐다(런닝은 런닝 앱, 실내 런닝은 운동 모드 런닝 차례에서만).
   await page.locator("[data-today-focus-badge]").click();
-  const like = page.getByTestId("run-like-last");
-  await expect(like).toContainText("실내 · 5km · 마무리로");
-  await expect(like).not.toContainText("/");
-  await like.click();
-  await expect(page).toHaveURL(/\/running\?mode=indoor&day=0&goal=d5000&replaced=0/);
+  await expect(page.getByTestId("run-like-last")).toHaveCount(0);
 });
 
 test("라이트: 순서 정리를 오늘만 적용하고(루틴 순서 그대로) 되돌린다", async ({ page, baseURL }) => {

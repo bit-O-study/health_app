@@ -63,7 +63,6 @@ import { isAiFeatureEnabled } from "@/features/coach/ai-access.server";
 import { DayMuscleMap } from "@/features/exercises/components/exercise-muscle-map";
 import { ensureDayIndexBackfilled } from "@/features/routine/day-index-migration";
 import { TodayFocusMenu } from "@/features/routine/components/today-focus-menu";
-import { getLastRunSetting } from "@/features/running/run-context-data";
 import {
   TodayEditScope,
   TodayEditBar,
@@ -276,21 +275,6 @@ function NoRoutinePrompt() {
   );
 }
 
-/** 오늘 운동 관리 메뉴 + 이 루틴 일차의 지난번 런닝 설정(런닝 이어하기, 2026-10-28). */
-async function TodayFocusMenuWithLastRun(props: {
-  focusLabel: string;
-  badgeClass: string;
-  dotClass: string;
-  isRestToday: boolean;
-  routineDay: number;
-  /** 오늘 부위 묶음(예: 가슴+팔) — 같은 루틴 날 뛴 런닝 설정을 찾는다. */
-  focuses: readonly string[];
-}) {
-  const { focuses, ...menu } = props;
-  const lastRun = await getLastRunSetting(props.routineDay, [...focuses].join(","));
-  return <TodayFocusMenu {...menu} lastRun={lastRun} />;
-}
-
 function TodayWorkout({
   userId,
   routine,
@@ -496,13 +480,11 @@ function TodayWorkout({
                 size={20}
               />
             )}
-            <TodayFocusMenuWithLastRun
+            <TodayFocusMenu
               focusLabel={focusLabel}
               badgeClass={todayStyle.badge}
               dotClass={todayStyle.dot}
               isRestToday={restedToday}
-              routineDay={offset}
-              focuses={todayTones}
             />
           </div>
         </div>

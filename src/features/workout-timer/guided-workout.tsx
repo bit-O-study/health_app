@@ -99,6 +99,8 @@ import {
   formatHold,
 } from "@/features/routine/timed-exercises";
 import { SlideToConfirm } from "@/features/workout-timer/slide-to-confirm";
+import { IndoorRunPanel } from "@/features/workout-timer/indoor-run-panel";
+import { isIndoorRunItem } from "@/features/workout-timer/indoor-run-progress";
 import { MediaEmbed } from "@/features/exercises/components/media-embed";
 import { useIsDark } from "@/features/theme/use-is-dark";
 import { nextVideoUrl, RUNNING_MEDIA } from "@/features/workout-timer/next-video";
@@ -1812,6 +1814,10 @@ export function GuidedOverlay({
             ) : (
               <ConditioningSettings item={item} />
             )}
+            {/* 런닝 차례 — 실내 런닝(카메라 제자리 달리기). 뛴 만큼 시간이 차고 다 차면 완료(2026-12-15). */}
+            {item.kind !== "main" && isIndoorRunItem(item) ? (
+              <IndoorRunPanel key={item.rowId} durationMin={item.durationMin} onFinished={complete} disabled={working} />
+            ) : null}
             {/* 세트마다 다른 운동(피라미드·드롭 등) — 세트별 무게×횟수, 지금 세트를 강조. */}
             {item.kind === "main" && item.setDetails && item.setDetails.length > 0 && !timed ? (
               <ol className="mt-2 flex w-full flex-wrap gap-1.5" data-testid="set-plan" aria-label="세트별 계획">

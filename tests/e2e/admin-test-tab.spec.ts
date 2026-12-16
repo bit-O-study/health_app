@@ -29,13 +29,12 @@ test("관리자 테스트 탭에서 런닝 모드로 들어갈 수 있다", asyn
   await expect(zen).toHaveAttribute("href", new URL("/jog", process.env.E2E_BASE_URL || "http://127.0.0.1:3000").href);
 
   // 카드 클릭 → 실제로 /running 으로 들어가야 한다(관리자도 막히지 않음).
-  // (mobile-chromium 컨텍스트라 모바일 게이트 통과 → 모드선택(실내/야외)이 떠야 한다.)
+  // (mobile-chromium 컨텍스트라 모바일 게이트 통과 → 실외 런닝 인트로가 바로 떠야 한다. 2026-12-15 실내 없음.)
   await card.click();
   await expect(page).toHaveURL(/\/running$/);
-  await expect(page.getByRole("heading", { name: "런닝 모드" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "야외 런닝", exact: true })).toBeVisible({
     timeout: 8000,
   });
-  await expect(page.getByRole("button", { name: /실내 런닝/ })).toBeVisible();
 });
 
 test("관리자 세션에서도 /jog 가 /admin 으로 리다이렉트되지 않는다", async ({

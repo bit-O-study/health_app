@@ -77,7 +77,7 @@ export function OutdoorRun({
     distanceKm: number;
     avgKmh: number;
   }) => void;
-  /** 시작 화면 '나가기' → 모드 선택으로. */
+  /** 시작 화면 '나가기' → 런닝 앱 첫 화면(런닝 기록)으로. */
   onExit?: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>("intro");

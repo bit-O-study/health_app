@@ -552,6 +552,7 @@ function TodayWorkout({
             weightKg={profile?.weightKg ?? null}
             hideVideos={profile?.hideExerciseVideos ?? false}
             showGuide={profile?.showExerciseGuide ?? true}
+            indoorRun={profile?.indoorRunMode ?? true}
             restSound={profile?.restSound ?? true}
             restHaptic={profile?.restHaptic ?? true}
             lockWeightReps={profile?.lockWeightReps ?? false}

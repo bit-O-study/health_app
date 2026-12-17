@@ -122,6 +122,11 @@ export async function recordRunSessionAction(input: RunSessionInput & {
   clientSessionId: string;
   /** 런닝 이어하기(2026-10-28) — 루틴에서 연 런닝이면 그 일차·목표·대체 여부(run-context.ts). */
   context?: unknown;
+  /**
+   * 운동 모드 실내 런닝에서 저장(2026-12-17) — 런닝 기록 한 줄만 남긴다. 오늘 운동 시간과 런닝 완료는
+   * 운동 모드가 이미 남기므로(세션 시간·그 항목 완료) 여기서 또 더하면 두 번 잡힌다.
+   */
+  fromWorkout?: boolean;
 }): Promise<
   | {
       ok: true;
@@ -186,6 +191,7 @@ export async function recordRunSessionAction(input: RunSessionInput & {
     calories_kcal: caloriesKcal,
     incline: session.incline,
     route_points: session.route,
+    ...(session.steps != null ? { step_count: session.steps } : {}),
   };
   let { data: inserted, error } = await supabase.from("run_sessions").insert({ ...row, ...contextColumns }).select("id").single();
   // 이어하기 열이 아직 없는 DB(배포 순서가 어긋남)여도 런닝 기록 자체는 남긴다 — 맥락만 빼고 다시.
@@ -207,11 +213,13 @@ export async function recordRunSessionAction(input: RunSessionInput & {
 
   // 처음 저장된 런닝만 — 운동 시간·완료(서버가 오늘/어제로 가둔 날짜)와 순위 거리에 반영.
   // 원본은 이미 저장됐으므로 여기서 실패해도 런닝 기록 자체는 남는다.
-  await recordRunCooldown(supabase, user.id, resolveForDate(forDate, seoulYmd()), {
-    durationSec: session.durationSec,
-    avgKmh: session.avgKmh,
-    incline: session.incline,
-  }).catch(() => {});
+  if (!input.fromWorkout) {
+    await recordRunCooldown(supabase, user.id, resolveForDate(forDate, seoulYmd()), {
+      durationSec: session.durationSec,
+      avgKmh: session.avgKmh,
+      incline: session.incline,
+    }).catch(() => {});
+  }
   await syncDailyRunDistance(supabase, user.id, forDate).catch(() => {});
 
   revalidatePath("/routine");

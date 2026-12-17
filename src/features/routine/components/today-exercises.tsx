@@ -127,6 +127,7 @@ export async function TodayExercises({
   weightKg,
   hideVideos = false,
   showGuide = true,
+  indoorRun = true,
   restSound = true,
   restHaptic = true,
   lockWeightReps = false,
@@ -145,6 +146,8 @@ export async function TodayExercises({
   hideVideos?: boolean;
   /** 개인설정: 상세 가이드 카드 표시. */
   showGuide?: boolean;
+  /** 개인설정: 런닝 차례를 실내 런닝 모드(카메라)로. 기본 true(2026-12-17). */
+  indoorRun?: boolean;
   /** 개인설정: 휴식 종료 소리 / 진동. */
   restSound?: boolean;
   restHaptic?: boolean;
@@ -802,6 +805,7 @@ export async function TodayExercises({
             doneOrSkippedIds={doneOrSkippedIds}
             hideVideos={hideVideos}
             showGuide={showGuide}
+            indoorRun={indoorRun}
             lockWeightReps={lockWeightReps}
             weightSteps={weightSteps}
             postureEnabled={postureEnabled}

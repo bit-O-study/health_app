@@ -29,6 +29,21 @@ test("개인설정 페이지가 에러 없이 뜨고 토글이 동작한다", as
   await expect(guideSwitch).toHaveAttribute("aria-checked", "false");
 });
 
+test("런닝은 실내 런닝 모드로 — 기본 켜짐, 끄면 계정(profiles.indoor_run_mode)에 저장된다", async ({ page }) => {
+  test.skip(!hasDb, "needs .env.test.local DB creds");
+  const email = await createOnboardedAccount(page);
+  await page.goto("/settings/personal", { waitUntil: "load" });
+  const runSwitch = page.getByRole("switch", { name: "런닝은 실내 런닝 모드로" });
+  await expect(runSwitch).toHaveAttribute("aria-checked", "true");
+  await runSwitch.click();
+  await expect(runSwitch).toHaveAttribute("aria-checked", "false");
+  await expect
+    .poll(async () => (await dbQuery<{ indoor_run_mode: boolean }>(`select indoor_run_mode from public.profiles where user_id = ${uid}`, [email]))[0]?.indoor_run_mode)
+    .toBe(false);
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "런닝은 실내 런닝 모드로" })).toHaveAttribute("aria-checked", "false");
+});
+
 test("휴식 종료 알림음 종류를 고르면 저장된다(음성/비프/내 소리)", async ({
   page,
 }) => {

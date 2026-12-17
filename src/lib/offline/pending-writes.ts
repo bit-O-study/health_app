@@ -64,7 +64,7 @@ export type PendingWrite =
       kind: "run";
       key: string;
       name: string;
-      session: RunSessionInput & { clientSessionId: string };
+      session: RunSessionInput & { clientSessionId: string; fromWorkout?: boolean };
       forDate: string;
       queuedAt: number;
     };

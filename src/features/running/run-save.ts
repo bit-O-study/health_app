@@ -23,7 +23,12 @@ import type { RunRecordKind } from "@/features/running/run-guide";
 import { dequeuePending, enqueuePending, isPendingStored } from "@/lib/offline/pending-queue";
 import { pendingKey } from "@/lib/offline/pending-writes";
 
-export type FinishedRun = RunSessionInput & { clientSessionId: string; context?: RunContext | null };
+export type FinishedRun = RunSessionInput & {
+  clientSessionId: string;
+  context?: RunContext | null;
+  /** 운동 모드 실내 런닝 — 런닝 기록 한 줄만(운동 시간·완료는 운동 모드가 남긴다). */
+  fromWorkout?: boolean;
+};
 
 /** 'saved' = 서버에 저장됨, 'queued' = 기기에 보관(연결되면 자동 저장). */
 export type RunSaveResult = "saved" | "queued";
@@ -33,7 +38,8 @@ export type RunSaveOutcome = { state: RunSaveResult; runId?: string; records?: R
 
 export async function saveFinishedRun(run: FinishedRun, label: string): Promise<RunSaveOutcome> {
   // 루틴에서 연 런닝이면 그 맥락(일차·목표·대체)을 붙인다 — 대기 큐에도 같이 들어가 나중에 올려도 남는다.
-  const session: FinishedRun = { ...run, context: run.context ?? readRunContext() };
+  // 운동 모드에서 뛴 런닝은 런닝 앱의 맥락이 아니다(null 을 그대로 둔다).
+  const session: FinishedRun = { ...run, context: run.context === undefined ? readRunContext() : run.context };
   const key = pendingKey({ kind: "run", clientSessionId: session.clientSessionId });
   enqueuePending({
     kind: "run",

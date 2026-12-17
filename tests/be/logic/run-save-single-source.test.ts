@@ -70,6 +70,27 @@ describe("recordRunSessionAction — 저장 한 곳", () => {
     expect(dist).toMatchObject({ for_date: "2026-09-27", meters: 8000 });
   });
 
+  it("운동 모드 실내 런닝(fromWorkout)은 기록 한 줄 + 걸음만 — 운동 시간·런닝 완료는 다시 더하지 않는다", async () => {
+    const r = await recordRunSessionAction({
+      ...base,
+      mode: "indoor",
+      distanceM: 0,
+      steps: 1034.4,
+      fromWorkout: true,
+    });
+    expect(r).toMatchObject({ ok: true, id: "run-new" });
+    const insert = m.ops.find((o) => o.table === "run_sessions" && o.op === "insert")!.data as Record<string, unknown>;
+    expect(insert).toMatchObject({ mode: "indoor", distance_m: 0, step_count: 1034 });
+    expect(m.ops.some((o) => o.table === "workout_sessions")).toBe(false);
+    expect(m.cooldown).not.toHaveBeenCalled();
+  });
+
+  it("걸음이 없는 기록은 step_count 를 넣지 않는다(예전 저장과 같게)", async () => {
+    await recordRunSessionAction(base);
+    const insert = m.ops.find((o) => o.table === "run_sessions" && o.op === "insert")!.data as Record<string, unknown>;
+    expect(insert).not.toHaveProperty("step_count");
+  });
+
   it("다시 보낸 것(중복)이면 시간·완료·거리를 더하지 않는다", async () => {
     m.insertError = { code: "23505", message: "duplicate" };
     const r = await recordRunSessionAction(base);

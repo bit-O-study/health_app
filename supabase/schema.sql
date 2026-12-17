@@ -398,6 +398,10 @@ alter table public.profiles
   add column if not exists rest_sound boolean not null default true;
 alter table public.profiles
   add column if not exists rest_haptic boolean not null default true;
+
+-- 운동 모드 런닝 = 실내 런닝 모드(2026-12-17). 기본 켜짐 — 끄면 예전처럼 영상 + 밀어서 완료.
+alter table public.profiles
+  add column if not exists indoor_run_mode boolean not null default true;
 -- lock_weight_reps: 무게·횟수를 미리 '고정'으로 정할지. 기본 false(끔) = 메인·편집·등록에
 -- 무게/횟수 숨기고 운동모드에서 그때그때 설정. true 면 미리 정해 메인에 표시/수정.
 alter table public.profiles
@@ -1660,6 +1664,10 @@ alter table public.run_sessions
   add column if not exists routine_day smallint check (routine_day between 0 and 6),
   add column if not exists goal jsonb check (goal is null or jsonb_typeof(goal) = 'object'),
   add column if not exists replaced_routine boolean;
+
+-- 실내 런닝 걸음 수(2026-12-17) — 운동 모드 실내 런닝은 거리 대신 걸음을 남긴다(거리는 추정이라 0).
+alter table public.run_sessions
+  add column if not exists step_count integer check (step_count is null or step_count between 0 and 200000);
 
 -- 목록용 경로 점 개수(202609270001) — 목록은 route_points 전체 대신 이 열만 읽는다.
 alter table public.run_sessions add column if not exists route_point_count integer generated always as (jsonb_array_length(route_points)) stored;

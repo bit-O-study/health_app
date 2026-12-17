@@ -15,6 +15,8 @@ export type RunHistoryRow = {
   heartRateSampleCount: number;
   incline: number | null;
   routePointCount: number;
+  /** 실내 런닝 걸음 수(운동 모드 카메라). 없으면 null. */
+  stepCount?: number | null;
 };
 
 export type RunWeekSummary = {

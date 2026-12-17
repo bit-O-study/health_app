@@ -23,10 +23,11 @@ type DbRunRow = {
   heart_rate_sample_count: number;
   incline: number | null;
   route_point_count: number | null;
+  step_count: number | null;
 };
 
 const COLUMNS =
-  "id, for_date, mode, started_at, duration_sec, distance_m, avg_kmh, pace_sec_per_km, calories_kcal, average_heart_rate, max_heart_rate, heart_rate_sample_count, incline, route_point_count";
+  "id, for_date, mode, started_at, duration_sec, distance_m, avg_kmh, pace_sec_per_km, calories_kcal, average_heart_rate, max_heart_rate, heart_rate_sample_count, incline, route_point_count, step_count";
 // ⚠ 목록에는 route_points(최대 2,000점)를 싣지 않는다 — 개수는 DB 생성 열 route_point_count. 경로는 상세(getRunSession)에서만.
 
 function mapRow(row: DbRunRow): RunHistoryRow {
@@ -45,6 +46,7 @@ function mapRow(row: DbRunRow): RunHistoryRow {
     heartRateSampleCount: row.heart_rate_sample_count,
     incline: row.incline,
     routePointCount: row.route_point_count ?? 0,
+    stepCount: row.step_count ?? null,
   };
 }
 

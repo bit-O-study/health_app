@@ -15,6 +15,8 @@ export type RunSessionInput = {
   avgKmh?: number | null;
   incline?: number | null;
   route?: RunRoutePoint[];
+  /** 실내 런닝 걸음 수(운동 모드 카메라, 2026-12-17). 없으면 null. */
+  steps?: number | null;
 };
 
 export type ValidRunSession = {
@@ -27,6 +29,7 @@ export type ValidRunSession = {
   paceSecPerKm: number | null;
   incline: number | null;
   route: RunRoutePoint[];
+  steps: number | null;
 };
 
 export type RunSessionResult =
@@ -124,6 +127,10 @@ export function normalizeRunSession(input: RunSessionInput): RunSessionResult {
           ? Math.max(0, Math.round(input.incline ?? 0))
           : null,
       route: input.mode === "outdoor" ? normalizeRunRoute(input.route) : [],
+      steps:
+        input.steps != null && finite(input.steps) && input.steps >= 0
+          ? Math.min(200_000, Math.round(input.steps))
+          : null,
     },
   };
 }

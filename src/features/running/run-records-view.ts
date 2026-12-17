@@ -174,3 +174,11 @@ export function groupRunsByWeek<T extends Pick<RunHistoryRow, "forDate" | "dista
   }
   return [...groups.values()];
 }
+
+/** 거리 대신 걸음을 보일 줄 — 운동 모드 실내 런닝(거리 0, 걸음만 남김). */
+export function runRowHeadline(row: { distanceM: number; stepCount?: number | null }): string {
+  if (row.distanceM <= 0 && row.stepCount != null && row.stepCount > 0) {
+    return `${row.stepCount.toLocaleString("ko-KR")}걸음`;
+  }
+  return `${formatRunKm(row.distanceM)}km`;
+}

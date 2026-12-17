@@ -62,6 +62,8 @@ export type UserProfile = {
   hideExerciseVideos: boolean;
   /** 자세 잡기·자극 부위·핵심 포인트·초보 팁 상세 가이드 카드 표시. 기본 true. */
   showExerciseGuide: boolean;
+  /** 운동 모드의 런닝 차례를 실내 런닝 모드(카메라)로. 기본 true. 끄면 영상 + 밀어서 완료(2026-12-17). */
+  indoorRunMode: boolean;
   /** 휴식 종료 시 비프음. 기본 true. */
   restSound: boolean;
   /** 휴식 종료 시 진동(햅틱). 기본 true. */
@@ -99,6 +101,7 @@ type ProfileRow = {
   phone: unknown;
   hide_exercise_videos: unknown;
   show_exercise_guide: unknown;
+  indoor_run_mode: unknown;
   rest_sound: unknown;
   rest_haptic: unknown;
   lock_weight_reps: unknown;
@@ -123,7 +126,7 @@ export const getUserProfile = cache(async (): Promise<UserProfile | null> => {
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "gender, experience, height_cm, weight_kg, body_type, body_fat_pct, muscle_mass_kg, goal, target_weight_kg, target_body_fat_pct, target_muscle_kg, name, nickname, phone, hide_exercise_videos, show_exercise_guide, rest_sound, rest_haptic, lock_weight_reps, weight_steps, created_at, age_group, body_style, session_minutes",
+      "gender, experience, height_cm, weight_kg, body_type, body_fat_pct, muscle_mass_kg, goal, target_weight_kg, target_body_fat_pct, target_muscle_kg, name, nickname, phone, hide_exercise_videos, show_exercise_guide, indoor_run_mode, rest_sound, rest_haptic, lock_weight_reps, weight_steps, created_at, age_group, body_style, session_minutes",
     )
     .eq("user_id", user.id)
     .maybeSingle();
@@ -166,6 +169,7 @@ export const getUserProfile = cache(async (): Promise<UserProfile | null> => {
     hideExerciseVideos: row.hide_exercise_videos === true,
     // 기본 true(컬럼 default) — 명시적으로 false 일 때만 끈다.
     showExerciseGuide: row.show_exercise_guide !== false,
+    indoorRunMode: row.indoor_run_mode !== false,
     restSound: row.rest_sound !== false,
     restHaptic: row.rest_haptic !== false,
     // 기본 false(컬럼 default) — 명시적으로 true 일 때만 고정.

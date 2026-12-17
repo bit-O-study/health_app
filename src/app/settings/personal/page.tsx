@@ -33,6 +33,13 @@ export default async function PersonalSettingsPage() {
               title="상세 가이드"
               icon="guide"
             />
+            {/* 운동 모드 런닝 차례 — 켜면 영상 대신 카메라 실내 런닝(뛴 만큼 기록), 끄면 영상 + 밀어서 완료(2026-12-17). */}
+            <PrefToggle
+              prefKey="indoorRunMode"
+              initial={profile?.indoorRunMode ?? true}
+              title="런닝은 실내 런닝 모드로"
+              icon="run"
+            />
           </div>
         </section>
 

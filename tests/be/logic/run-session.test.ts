@@ -44,6 +44,16 @@ describe("normalizeRunSession", () => {
     expect(result.session.route).toEqual([]);
   });
 
+  it("걸음 수는 0 이상 정수로, 없거나 이상하면 null", () => {
+    const indoor = { mode: "indoor" as const, distanceM: 0 };
+    const ok = (r: ReturnType<typeof normalizeRunSession>) => (r.ok ? r.session.steps : "invalid");
+    expect(ok(normalizeRunSession(session({ ...indoor, steps: 1034.6 })))).toBe(1035);
+    expect(ok(normalizeRunSession(session({ ...indoor, steps: -3 })))).toBeNull();
+    expect(ok(normalizeRunSession(session({ ...indoor, steps: Number.NaN })))).toBeNull();
+    expect(ok(normalizeRunSession(session(indoor)))).toBeNull();
+    expect(ok(normalizeRunSession(session({ ...indoor, steps: 9_999_999 })))).toBe(200_000);
+  });
+
   it("시간 역전·60초 미만·야외 50m 미만·비현실적 거리를 거부한다", () => {
     expect(
       normalizeRunSession(session({ endedAt: "2026-08-31T23:59:59.000Z" })),

@@ -5,8 +5,8 @@ import type { RunHistoryRow } from "@/features/running/run-history-summary";
 import {
   formatRunDate,
   formatRunDuration,
-  formatRunKm,
   formatRunPaceShort,
+  runRowHeadline,
 } from "@/features/running/run-records-view";
 
 /** 런닝 기록 상세 주소 — 목록 3곳(런닝 기록·설정→기록·날짜 기록)이 모두 여기로 간다. */
@@ -36,7 +36,7 @@ export function RunHistoryList({
         <li key={row.id}>
           <Link
             href={runRecordHref(row.id)}
-            aria-label={`${formatRunDate(row.forDate)} ${row.mode === "outdoor" ? "야외" : "실내"} 런닝 ${formatRunKm(row.distanceM)}km 상세 보기`}
+            aria-label={`${formatRunDate(row.forDate)} ${row.mode === "outdoor" ? "야외" : "실내"} 런닝 ${runRowHeadline(row)} 상세 보기`}
             className="flex min-h-14 items-center gap-2 px-3 py-2.5 transition active:bg-zinc-100 dark:active:bg-white/[0.06]"
           >
             <div className="min-w-0 flex-1">
@@ -45,7 +45,7 @@ export function RunHistoryList({
                   {formatRunDate(row.forDate)} · {row.mode === "outdoor" ? "야외" : "실내"}
                 </p>
                 <span className="shrink-0 text-base font-semibold tabular-nums text-brand">
-                  {formatRunKm(row.distanceM)}km
+                  {runRowHeadline(row)}
                 </span>
               </div>
               <p className="mt-0.5 flex gap-3 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">

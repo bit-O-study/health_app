@@ -99,8 +99,9 @@ import {
   formatHold,
 } from "@/features/routine/timed-exercises";
 import { SlideToConfirm } from "@/features/workout-timer/slide-to-confirm";
-import { IndoorRunPanel } from "@/features/workout-timer/indoor-run-panel";
-import { isIndoorRunItem } from "@/features/workout-timer/indoor-run-progress";
+import { IndoorRunPanel, type IndoorRunResult } from "@/features/workout-timer/indoor-run-panel";
+import { isIndoorRunItem, MIN_RUN_RECORD_SEC, recordedMinutes } from "@/features/workout-timer/indoor-run-progress";
+import { saveFinishedRun } from "@/features/running/run-save";
 import { MediaEmbed } from "@/features/exercises/components/media-embed";
 import { useIsDark } from "@/features/theme/use-is-dark";
 import { nextVideoUrl, RUNNING_MEDIA } from "@/features/workout-timer/next-video";
@@ -544,6 +545,7 @@ export function GuidedOverlay({
   lockWeightReps = false,
   postureEnabled = false,
   weightSteps = {},
+  indoorRun = true,
 }: {
   items: GuidedItem[];
   onClose: () => void;
@@ -566,6 +568,8 @@ export function GuidedOverlay({
    * 헬스장마다 스택이 달라(1kg 씩 올라가는 머신 등) 사용자가 덮어쓸 수 있다.
    */
   weightSteps?: Record<string, number>;
+  /** 개인설정: 런닝 차례를 실내 런닝 모드(카메라)로. 끄면 영상 + 밀어서 완료(2026-12-17). 기본 true. */
+  indoorRun?: boolean;
 }) {
   const router = useRouter();
   const rest = useRestTimer();
@@ -744,6 +748,8 @@ export function GuidedOverlay({
   const progress = activeProgress(rowIds, processed, index);
   // '마지막'은 배열 끝이 아니라 "앞에 남은 활성(미처리) 항목이 없을 때".
   const isLast = rowIds.filter((id) => !processed.has(id)).length === 1;
+  // 런닝 차례 + 개인설정 켬 → 운동 영상 대신 실내 런닝 모드(카메라)가 그 자리를 맡는다(2026-12-17).
+  const indoorRunActive = indoorRun && !!item && item.kind !== "main" && isIndoorRunItem(item);
   // 다음 차례 영상은 미리 받아 둔다.
   const isDark = useIsDark();
   const upcomingIndex = adjacentActiveIndex(rowIds, processed, index, 1);
@@ -1408,7 +1414,12 @@ export function GuidedOverlay({
    * 액션 실패 시 상단 배너로 알리고 재시도 가능(fireAndTrack).
    * 더블 탭은 workingRef 로 300ms 차단.
    */
-  function dispatch(requested: "done" | "skipped", doneCount?: number) {
+  function dispatch(
+    requested: "done" | "skipped",
+    doneCount?: number,
+    /** 실내 런닝 — 계획 시간 대신 실제로 뛴 시간(분)으로 기록. */
+    override?: { durationMin: number },
+  ) {
     if (workingRef.current || finishing || !item) return;
     workingRef.current = true;
     setWorking(true);
@@ -1428,13 +1439,14 @@ export function GuidedOverlay({
               reps: editCondReps,
             }
           : item; // advance 직전에 캡쳐
+    const based: GuidedItem = override && base.kind !== "main" ? { ...base, durationMin: override.durationMin } : base;
     // 끝낸 세트의 실제 값으로 기록한다. 세트를 몇 개 하고 넘기면 '건너뜀'이 아니라 **한 만큼 완료**다.
-    const doneN = base.kind === "main" ? (doneCount ?? (requested === "skipped" ? setsDone : 0)) : 0;
+    const doneN = based.kind === "main" ? (doneCount ?? (requested === "skipped" ? setsDone : 0)) : 0;
     const snap =
-      base.kind === "main" && doneN > 0
-        ? progressSnapshot(getMainEdit(base.rowId)?.doneSets, doneN, { w: base.weightKg, reps: base.reps })
+      based.kind === "main" && doneN > 0
+        ? progressSnapshot(getMainEdit(based.rowId)?.doneSets, doneN, { w: based.weightKg, reps: based.reps })
         : null;
-    const captured: GuidedItem = base.kind === "main" && snap ? { ...base, ...snap } : base;
+    const captured: GuidedItem = based.kind === "main" && snap ? { ...based, ...snap } : based;
     const status: "done" | "skipped" = snap ? "done" : requested;
     const isMain = captured.kind === "main";
 
@@ -1487,6 +1499,26 @@ export function GuidedOverlay({
 
   function complete() {
     dispatch("done");
+  }
+  /** 실내 런닝 결과 '다음 운동으로' — 뛴 만큼 운동 기록(그 항목), 1분 이상이면 런닝 기록에도 '실내' 한 줄. */
+  function completeIndoorRun(result: IndoorRunResult) {
+    if (result.runSec >= MIN_RUN_RECORD_SEC) {
+      void saveFinishedRun(
+        {
+          clientSessionId: crypto.randomUUID(),
+          mode: "indoor",
+          startedAt: result.startedAt,
+          endedAt: result.endedAt,
+          // 거리는 걸음으로 어림한 값이라 기록엔 넣지 않는다(이달 거리 목표가 부풀지 않게, 2026-12-17 결정).
+          distanceM: 0,
+          steps: result.steps,
+          context: null,
+          fromWorkout: true,
+        },
+        `실내 런닝 ${Math.round(result.runSec / 60)}분`,
+      ).catch(() => {});
+    }
+    dispatch("done", undefined, { durationMin: recordedMinutes(result.runSec) });
   }
   function skip() {
     dispatch("skipped");
@@ -1726,6 +1758,17 @@ export function GuidedOverlay({
           <div className="w-full max-w-lg sm:px-3">
           <div className="relative w-full [&_.border]:border-0 [&_.rounded-2xl]:rounded-none sm:[&_.rounded-2xl]:rounded-2xl">
             {/* 자극 부위·좌우 화살표는 영상·사진 위에만 얹는다 — 아래 한 줄 자막을 가리지 않게. */}
+            {indoorRunActive ? (
+              <IndoorRunPanel
+                key={item.rowId}
+                durationMin={item.durationMin}
+                onRecord={completeIndoorRun}
+                onWithoutCamera={complete}
+                disabled={working}
+                isLast={isLast}
+              />
+            ) : (
+            <>
             <NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />
             <ItemVisual
               item={item}
@@ -1745,6 +1788,8 @@ export function GuidedOverlay({
               }
               nextSrc={preparedSrc}
             />
+            </>
+            )}
           </div>
           </div>
 
@@ -1814,10 +1859,6 @@ export function GuidedOverlay({
             ) : (
               <ConditioningSettings item={item} />
             )}
-            {/* 런닝 차례 — 실내 런닝(카메라 제자리 달리기). 뛴 만큼 시간이 차고 다 차면 완료(2026-12-15). */}
-            {item.kind !== "main" && isIndoorRunItem(item) ? (
-              <IndoorRunPanel key={item.rowId} durationMin={item.durationMin} onFinished={complete} disabled={working} />
-            ) : null}
             {/* 세트마다 다른 운동(피라미드·드롭 등) — 세트별 무게×횟수, 지금 세트를 강조. */}
             {item.kind === "main" && item.setDetails && item.setDetails.length > 0 && !timed ? (
               <ol className="mt-2 flex w-full flex-wrap gap-1.5" data-testid="set-plan" aria-label="세트별 계획">
@@ -2216,7 +2257,8 @@ export function GuidedOverlay({
             </SlideToConfirm>
             )}
           </div>
-        ) : (
+        ) : indoorRunActive ? null : (
+          // 실내 런닝 모드면 완료는 패널의 결과 카드('다음 운동으로')가 맡는다 — 밀어서 완료는 영상 모드에서만.
           <SlideToConfirm
             onClick={complete}
             disabled={working}

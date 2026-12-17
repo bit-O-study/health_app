@@ -206,6 +206,7 @@ export async function setHideExerciseVideosAction(
 /** 개인설정 boolean 토글 — 화이트리스트한 컬럼만 갱신(임의 컬럼 주입 차단). */
 const PERSONAL_BOOL_COLUMNS = {
   showExerciseGuide: "show_exercise_guide",
+  indoorRunMode: "indoor_run_mode",
   restSound: "rest_sound",
   restHaptic: "rest_haptic",
   lockWeightReps: "lock_weight_reps",

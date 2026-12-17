@@ -8,9 +8,13 @@ import {
   clockLabel,
   isIndoorRunItem,
   isRunningNow,
+  MIN_RUN_RECORD_SEC,
+  recordedLabel,
+  recordedMinutes,
   runProgress,
   targetSeconds,
 } from "@/features/workout-timer/indoor-run-progress";
+import { runRowHeadline } from "@/features/running/run-records-view";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 
@@ -51,13 +55,64 @@ describe("운동 모드 속 실내 런닝 — 뛰는 동안만 시간이 찬다"
     expect(clockLabel(372)).toBe("6:12");
     expect(clockLabel(600)).toBe("10:00");
   });
+
+  it("결과 카드·기록 — 뛴 만큼(6분 12초 → 6분), 1분 미만도 운동 기록은 1분, 런닝 기록은 60초부터", () => {
+    expect(recordedLabel(372)).toBe("6분 12초");
+    expect(recordedLabel(600)).toBe("10분");
+    expect(recordedLabel(42)).toBe("42초");
+    expect(recordedMinutes(372)).toBe(6);
+    expect(recordedMinutes(20)).toBe(1);
+    expect(recordedMinutes(630)).toBe(11);
+    expect(MIN_RUN_RECORD_SEC).toBe(60);
+  });
+
+  it("런닝 기록 줄 — 거리 없이 걸음만 남은 실내 기록은 걸음으로 보인다", () => {
+    expect(runRowHeadline({ distanceM: 0, stepCount: 1034 })).toBe("1,034걸음");
+    expect(runRowHeadline({ distanceM: 5230, stepCount: null })).toBe("5.23km");
+    expect(runRowHeadline({ distanceM: 0 })).toBe("0.00km");
+  });
 });
 
 describe("화면 연결", () => {
-  it("운동 모드가 런닝 차례에 실내 런닝 패널을 띄우고, 다 차면 그 항목을 완료한다", () => {
+  it("설정이 켜져 있으면 런닝 차례에 운동 영상 대신 실내 런닝 모드, 밀어서 완료는 숨긴다", () => {
     const gw = read("src/features/workout-timer/guided-workout.tsx");
-    expect(gw).toContain("isIndoorRunItem(item) ? (");
-    expect(gw).toContain("<IndoorRunPanel key={item.rowId} durationMin={item.durationMin} onFinished={complete}");
+    expect(gw).toContain("const indoorRunActive = indoorRun && !!item && item.kind !== \"main\" && isIndoorRunItem(item);");
+    // 영상(ItemVisual) 자리를 패널이 대신한다.
+    expect(gw).toMatch(/\{indoorRunActive \? \(\n\s+<IndoorRunPanel[\s\S]{0,400}\) : \(\n\s+<>\n\s+<NextVideoPreload/);
+    expect(gw).toContain(") : indoorRunActive ? null : (");
+    expect(gw).toContain("onRecord={completeIndoorRun}");
+    expect(gw).toContain("onWithoutCamera={complete}");
+  });
+
+  it("완료하면 뛴 만큼 기록 — 운동 기록은 실제 분, 런닝 기록은 1분 이상일 때 실내·걸음·거리 0", () => {
+    const gw = read("src/features/workout-timer/guided-workout.tsx");
+    expect(gw).toContain("dispatch(\"done\", undefined, { durationMin: recordedMinutes(result.runSec) });");
+    expect(gw).toContain("if (result.runSec >= MIN_RUN_RECORD_SEC) {");
+    expect(gw).toMatch(/mode: "indoor",[\s\S]{0,300}distanceM: 0,\n\s+steps: result.steps,\n\s+context: null,\n\s+fromWorkout: true,/);
+  });
+
+  it("설정은 계정에 — 개인설정 스위치 → profiles.indoor_run_mode → 운동 모드까지 이어진다", () => {
+    const actions = read("src/features/profile/actions.ts");
+    expect(actions).toContain("indoorRunMode: \"indoor_run_mode\"");
+    const settings = read("src/app/settings/personal/page.tsx");
+    expect(settings).toContain("prefKey=\"indoorRunMode\"");
+    expect(settings).toContain("title=\"런닝은 실내 런닝 모드로\"");
+    expect(read("src/features/profile/data-access.ts")).toContain("indoorRunMode: row.indoor_run_mode !== false");
+    expect(read("src/app/routine/page.tsx")).toContain("indoorRun={profile?.indoorRunMode ?? true}");
+    expect(read("src/features/routine/components/today-exercises.tsx")).toContain("indoorRun={indoorRun}");
+    expect(read("src/features/workout-timer/workout-session-timer.tsx")).toContain("indoorRun={indoorRun}");
+    const schema = read("supabase/schema.sql");
+    expect(schema).toContain("add column if not exists indoor_run_mode boolean not null default true");
+    expect(schema).toContain("add column if not exists step_count integer");
+  });
+
+  it("패널 — 결과 카드에서 '다음 운동으로', 화면이 꺼지면 일시정지, 뛰는 동안 화면 꺼짐 방지, 새 판정기", () => {
+    const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
+    expect(panel).toContain("{isLast ? \"완료하고 종료\" : \"다음 운동으로\"}");
+    expect(panel).toContain("document.visibilityState === \"hidden\" && phaseRef.current === \"running\"");
+    expect(panel).toContain("wakeLock?.request(\"screen\")");
+    expect(panel).toContain("feedRunDetect(");
+    expect(panel).not.toContain("runIntensityFromBounce");
   });
 
   it("패널은 3D 게임을 쓰지 않고, 끝나거나 떠나면 카메라·인식 모델을 놓는다", () => {

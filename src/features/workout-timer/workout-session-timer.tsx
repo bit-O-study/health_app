@@ -144,6 +144,7 @@ function WorkoutSessionTimerBody({
   doneOrSkippedIds = [],
   hideVideos = false,
   showGuide = true,
+  indoorRun = true,
   lockWeightReps = false,
   postureEnabled = false,
   weightSteps = {},
@@ -159,6 +160,8 @@ function WorkoutSessionTimerBody({
   hideVideos?: boolean;
   /** 개인설정: 상세 가이드 카드 표시. */
   showGuide?: boolean;
+  /** 개인설정: 런닝 차례를 실내 런닝 모드(카메라)로. 기본 true(2026-12-17). */
+  indoorRun?: boolean;
   /** 무게·횟수 고정. false 면 운동모드에서 무게·횟수·세트를 그때그때 설정. */
   lockWeightReps?: boolean;
   /** 운동 모드 안 'AI 자세 분석' 노출(디버그 계정). */
@@ -713,6 +716,7 @@ function WorkoutSessionTimerBody({
         }
         running={running}
         showGuide={showGuide}
+        indoorRun={indoorRun}
         lockWeightReps={lockWeightReps}
         postureEnabled={postureEnabled}
         weightSteps={weightSteps}

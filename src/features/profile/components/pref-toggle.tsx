@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Dumbbell, ListChecks, Loader2, Vibrate, Volume2 } from "lucide-react";
+import { Dumbbell, Footprints, ListChecks, Loader2, Vibrate, Volume2 } from "lucide-react";
 
 import {
   setPersonalPrefAction,
@@ -17,6 +17,7 @@ const ICONS = {
   sound: Volume2,
   haptic: Vibrate,
   weight: Dumbbell,
+  run: Footprints,
 } as const;
 
 /**

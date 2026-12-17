@@ -20,7 +20,7 @@ async function main() {
   const icon = resolve(CATALOG, "AppIcon.appiconset/AppIcon-512@2x.png");
   await sharp(Buffer.from(iconSvg({ bg: true, radius: 0, scale: 0.82 })), { density: 72 * 11 })
     .resize(1024, 1024)
-    .flatten({ background: "#0a6b4e" })
+    .flatten({ background: "#087f5b" })
     .png()
     .toFile(icon);
   console.log("✓", icon);

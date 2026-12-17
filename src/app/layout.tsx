@@ -30,7 +30,7 @@ import { absoluteUrl, siteConfig } from "@/lib/seo";
 // 지금은 DB(Supabase ap-southeast-1)와 같은 sin1 에 함수를 둔다 → 쿼리 왕복
 // 70~90ms → ~5ms. 되돌리려면 vercel.json 의 "regions" 한 줄만 고치면 된다.
 
-const PWA_ICON_VERSION = "20261001";
+const PWA_ICON_VERSION = "20261217";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

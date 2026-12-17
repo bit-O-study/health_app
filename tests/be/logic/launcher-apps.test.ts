@@ -278,3 +278,35 @@ it("각 앱의 전용 메뉴는 해당 경로만 활성화하고 홈 바로가�
     }
   }
 });
+
+describe("앱 아이콘 — 헬쑤 전용 그림 (2026-12-17 개편)", () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  it("앱마다 자기 그림·바탕색·포인트색이 있고, 바탕색은 서로 겹치지 않는다", () => {
+    const tiles = new Map<string, string>();
+    for (const app of LAUNCHER_APPS) {
+      expect(app.icon, `${app.id} 그림`).toBeTypeOf("function");
+      expect(app.tile, `${app.id} 바탕`).toMatch(/^#[0-9A-F]{6}$/);
+      expect(app.accent, `${app.id} 포인트`).toMatch(/^#[0-9A-F]{6}$/);
+      const prev = tiles.get(app.tile);
+      expect(prev, `${app.id} 와 ${prev} 가 같은 바탕색`).toBeUndefined();
+      tiles.set(app.tile, app.id);
+    }
+    // 그림 이름이 앱마다 달라야 한다 — 같은 그림을 두 앱이 쓰면 헷갈린다(예전 과녁·사람 아이콘 문제).
+    const names = LAUNCHER_APPS.map((a) => (a.icon as { displayName?: string }).displayName);
+    expect(new Set(names).size).toBe(LAUNCHER_APPS.length);
+  });
+
+  it("흰 그림이 바탕 위에서 보인다 — 명암비 3:1 이상(큰 그림 기준)", () => {
+    for (const app of LAUNCHER_APPS) {
+      const ratio = 1.05 / (luminance(app.tile) + 0.05);
+      expect(ratio, `${app.id} ${app.tile} 명암비 ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

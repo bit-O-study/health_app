@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { Home, Minus, Plus } from "lucide-react";
 import { visibleApps } from "./apps";
+import { AppTile } from "./app-icons";
 import { useHomeDock } from "./use-home-dock";
 
 type App = ReturnType<typeof visibleApps>[number];
@@ -120,8 +121,7 @@ export function useDockPlacement(userId: string, apps: readonly App[], onReorder
 export type DockPlacement = ReturnType<typeof useDockPlacement>;
 
 export function appIcon(app: App, small = false) {
-  const Icon = app.icon;
-  return <span aria-hidden="true" className={`flex ${small ? "h-10 w-10" : "h-12 w-12"} items-center justify-center rounded-2xl text-white shadow-sm ${app.tone}`}><Icon size={small ? 20 : 22} /></span>;
+  return <AppTile icon={app.icon} tile={app.tile} accent={app.accent} size={small ? 40 : 48} />;
 }
 
 /** 하단바 미리보기(4자리 + 가운데 홈) — 내 앱 아이콘을 여기로 끌어 놓는다. */

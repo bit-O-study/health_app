@@ -15,18 +15,19 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-export const BG = "#0a6b4e";
-export const MINT = "#45d6a0";
+export const BG = "#087f5b";
+export const MINT = "#63e6be";
 /** public/ 아이콘 파일 이름에 붙는 버전 — 바꾸면 layout.tsx·manifest.ts 의 PWA_ICON_VERSION 도. */
-export const ICON_VERSION = "20261001";
+export const ICON_VERSION = "20261217";
 
 /** 마크 도형(viewBox 0 0 100 100). mark.tsx 와 같은 좌표. */
 export const MARK_SHAPES = [
-  `<line x1="43" y1="17" x2="57" y2="17" stroke="${MINT}" stroke-width="7" stroke-linecap="round"/>`,
-  `<line x1="17" y1="35" x2="83" y2="35" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>`,
-  `<rect x="23" y="25" width="8" height="20" rx="3" fill="${MINT}"/>`,
-  `<rect x="69" y="25" width="8" height="20" rx="3" fill="${MINT}"/>`,
-  `<circle cx="50" cy="67" r="17" stroke="#ffffff" stroke-width="8" fill="none"/>`,
+  `<line x1="41.4" y1="14.7" x2="58.6" y2="14.7" stroke="${MINT}" stroke-width="8.6" stroke-linecap="round"/>`,
+  `<line x1="16.6" y1="31" x2="83.4" y2="31" stroke="#ffffff" stroke-width="6.7" stroke-linecap="round"/>`,
+  `<rect x="22.4" y="21.4" width="9.5" height="19" rx="4.2" fill="${MINT}"/>`,
+  `<rect x="68.1" y="21.4" width="9.5" height="19" rx="4.2" fill="${MINT}"/>`,
+  `<path d="M68.1 56.8A20 20 0 1 1 55.2 45.9" stroke="#ffffff" stroke-width="9.5" stroke-linecap="round" fill="none"/>`,
+  `<circle cx="55.2" cy="45.9" r="5" fill="${MINT}"/>`,
 ].join("");
 
 /**

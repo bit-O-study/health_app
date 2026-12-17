@@ -57,11 +57,12 @@ describe("로고 — 바벨 ㅎ", () => {
     const mark = read("src/features/brand/mark.tsx");
     const script = read("tools/brand/render-icons.mjs");
     const coords = [
-      'x1="43" y1="17" x2="57" y2="17"',
-      'x1="17" y1="35" x2="83" y2="35"',
-      'x="23" y="25" width="8" height="20" rx="3"',
-      'x="69" y="25" width="8" height="20" rx="3"',
-      'cx="50" cy="67" r="17"',
+      'x1="41.4" y1="14.7" x2="58.6" y2="14.7"',
+      'x1="16.6" y1="31" x2="83.4" y2="31"',
+      'x="22.4" y="21.4" width="9.5" height="19" rx="4.2"',
+      'x="68.1" y="21.4" width="9.5" height="19" rx="4.2"',
+      'd="M68.1 56.8A20 20 0 1 1 55.2 45.9"',
+      'cx="55.2" cy="45.9" r="5"',
     ];
     for (const c of coords) {
       expect(mark, c).toContain(c);

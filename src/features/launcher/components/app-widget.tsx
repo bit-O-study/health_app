@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 import { LAUNCHER_APPS } from "@/features/launcher/apps";
+import { AppTile } from "@/features/launcher/app-icons";
 
 /**
  * 홈 위젯 — 앱 하나의 요약 한 줄 (2026-09-20).
@@ -33,7 +34,6 @@ export function AppWidget({
 }) {
   const app = LAUNCHER_APPS.find((a) => a.id === appId);
   if (!app) return null;
-  const Icon = app.icon;
   const pct = progressPct == null ? null : Math.max(0, Math.min(100, Math.round(progressPct)));
 
   return (
@@ -45,12 +45,7 @@ export function AppWidget({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-          <span
-            aria-hidden="true"
-            className={`flex h-5 w-5 items-center justify-center rounded-md text-white ${app.tone}`}
-          >
-            <Icon size={12} strokeWidth={2.2} />
-          </span>
+          <AppTile icon={app.icon} tile={app.tile} accent={app.accent} size={20} className="shadow-none" />
           {app.label}
         </span>
         <span className="flex items-center gap-0.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">

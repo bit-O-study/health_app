@@ -9,15 +9,9 @@ import { AppPickerDialog } from "@/features/launcher/app-picker-dialog";
 import { HomeDockEditor, useDockPlacement } from "@/features/launcher/home-dock-editor";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { AppStatus } from "@/features/home/app-status";
+import { AppTile } from "@/features/launcher/app-icons";
 
 const CHANGE_EVENT = "launcher-apps-changed";
-// 작은 아이콘의 옅은 바탕 — 앱의 원래 색 계열. 편집·추가 화면은 원래 진한 색.
-const SOFT: Partial<Record<string, string>> = {
-  calendar: "bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300",
-  groups: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
-  community: "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300",
-  commitments: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300",
-};
 const serverSnapshot = () => "";
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -93,14 +87,13 @@ export function AppGrid({ userId, enabledFlags = [], initialEditing = false, sta
   }
 
   function tile(app: (typeof available)[number], adding = false) {
-    const Icon = app.icon;
+    // 홈·편집·추가 모두 같은 진한 타일(2026-12-17 아이콘 개편 — 홈의 옅은 바탕은 뺐다).
     const content = <>
-      <span aria-hidden="true" className={`relative flex h-12 w-12 items-center justify-center rounded-2xl ${!editing && !adding ? SOFT[app.id] ?? "bg-brand/10 text-brand" : `text-white shadow-sm ${app.tone}`}`}>
-        <Icon size={22} strokeWidth={1.9} />
+      <AppTile icon={app.icon} tile={app.tile} accent={app.accent}>
         {(editing || adding) && <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-white ring-2 ring-white dark:bg-zinc-200 dark:text-zinc-900 dark:ring-zinc-900">
           {adding ? <Plus size={14} /> : <Minus size={14} />}
         </span>}
-      </span>
+      </AppTile>
       <span className="max-w-full truncate px-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">{app.label}</span>
     </>;
     const className = "flex w-full flex-col items-center gap-1.5 rounded-xl py-1 transition-transform active:scale-90";
@@ -110,7 +103,7 @@ export function AppGrid({ userId, enabledFlags = [], initialEditing = false, sta
       const over = placement.drag?.over === app.id;
       return <li key={app.id} data-home-app={app.id} className={`relative rounded-xl ${over ? "bg-brand/15 ring-2 ring-brand" : ""}`}>
         <button type="button" aria-label={`${app.label} 하단에 놓기`} aria-pressed={picked} className={`${className} select-none cursor-grab active:cursor-grabbing ${picked ? "ring-2 ring-brand" : ""}`} {...placement.handlers(app.id, { holdOnTouch: true })} onClick={event => placement.click(app.id, undefined, event.detail === 0)}>
-          <span aria-hidden="true" className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm ${app.tone}`}><Icon size={22} strokeWidth={1.9} /></span>
+          <AppTile icon={app.icon} tile={app.tile} accent={app.accent} />
           <span className="max-w-full truncate px-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">{app.label}</span>
         </button>
         <button type="button" aria-label={`${app.label} 숨기기`} onClick={() => { toggle(app.id, true); placement.cancel(); }} className="absolute left-1/2 top-[-0.6rem] ml-3 flex h-8 w-8 items-center justify-center rounded-full">

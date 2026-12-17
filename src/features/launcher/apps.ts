@@ -1,25 +1,26 @@
 import {
-  Activity,
   Apple,
   Bell, Star, ChartColumn, ClipboardList, MessageCircle, User, BookOpen,
   CalendarDays,
   CalendarHeart,
   Footprints,
   Flame,
-  GraduationCap,
   House,
   ListChecks,
   Newspaper,
   PlusCircle,
-  PawPrint,
   Search,
   Sparkles,
-  Target,
   Trophy,
   Users,
   UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import {
+  AiTrainerGlyph, CalendarGlyph, CoachGlyph, CommitmentsGlyph, CommunityGlyph, DietGlyph, FitGlyph,
+  GroupsGlyph, PetGlyph, RunningGlyph, SupportGlyph, TrainerGlyph, WorkoutGlyph,
+} from "@/features/launcher/app-icons";
+import type { AppGlyph } from "@/features/launcher/app-icons";
 
 /**
  * 런처형 홈 — 앱 레지스트리 (2026-09-20).
@@ -40,7 +41,8 @@ import type { LucideIcon } from "lucide-react";
 export type AppTab = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  /** 앱 안쪽 탭은 루시드 아이콘, 런처 바로가기(앱 자체)는 헬쑤 앱 그림. */
+  icon: LucideIcon | AppGlyph;
   /** 이 탭이 활성인지 — 없으면 href 접두사로 판단한다. */
   match?: (pathname: string) => boolean;
 };
@@ -49,9 +51,12 @@ export type LauncherApp = {
   id: string;
   /** 런처 아이콘 아래 글자 · 앱 안 머리글 제목 */
   label: string;
-  icon: LucideIcon;
-  /** 런처 타일 배경(Tailwind) — 앱마다 고유색. */
-  tone: string;
+  /** 헬쑤 앱 그림(`app-icons.tsx`) — 흰 선 + 밝은 포인트 한 곳. */
+  icon: AppGlyph;
+  /** 런처 타일 바탕색 — 앱마다 다른 색(2026-12-17 아이콘 개편). */
+  tile: string;
+  /** 그림의 밝은 포인트 색 — 바탕과 같은 색 계열. */
+  accent: string;
   /** 아이콘을 눌렀을 때 가는 곳(= 그 앱의 홈). */
   home: string;
   /**
@@ -93,7 +98,7 @@ export function homeSlotIndex(sideTabCount: number): number {
 }
 
 export const LAUNCHER_APPS: LauncherApp[] = [
-  { id: "trainer", label: "헬스 트레이너", icon: Users, tone: "bg-gradient-to-br from-teal-400 to-brand", home: "/trainer", owns: ["/trainer"], tabs: [
+  { id: "trainer", label: "헬스 트레이너", icon: TrainerGlyph, tile: "#1F2A2E", accent: "#63E6BE", home: "/trainer", owns: ["/trainer"], tabs: [
     { href: "/trainer", label: "대시보드", icon: ChartColumn, match: p => p === "/trainer" },
     { href: "/trainer/members", label: "회원 관리", icon: Users },
     { href: "/trainer/prescriptions", label: "운동 처방", icon: ClipboardList },
@@ -106,8 +111,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     // 런닝 화면(`/running`)·힐링 런닝(`/jog`)은 풀스크린이라 하단바가 숨는다.
     id: "running",
     label: "런닝",
-    icon: Footprints,
-    tone: "bg-gradient-to-br from-lime-400 to-green-600",
+    icon: RunningGlyph,
+    tile: "#5C940D",
+    accent: "#D8F5A2",
     // 2026-12-16: 하단바 달리기 · 기록 · (홈) · 함께 · 도전. 첫 화면은 '달리기'(/run) — 이번 주 거리·목표·GPS·시작.
     home: "/run",
     owns: ["/run", "/routine/running-records", "/running", "/jog"],
@@ -121,8 +127,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "workout",
     label: "운동",
-    icon: Flame,
-    tone: "bg-gradient-to-br from-orange-400 to-red-500",
+    icon: WorkoutGlyph,
+    tile: "#E8590C",
+    accent: "#FFD8A8",
     home: "/routine",
     // /plan/* 는 루틴 등록·오늘만 바꾸기·근육별 선택이라 전부 운동 앱이다.
     // 런닝은 2026-12-15 자기 앱(런닝)으로 나갔다.
@@ -148,8 +155,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "diet",
     label: "식단",
-    icon: Apple,
-    tone: "bg-gradient-to-br from-green-400 to-green-600",
+    icon: DietGlyph,
+    tile: "#2B8A3E",
+    accent: "#B2F2BB",
     home: "/diet",
     owns: ["/diet"],
     tabs: [
@@ -162,8 +170,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "calendar",
     label: "캘린더",
-    icon: CalendarHeart,
-    tone: "bg-gradient-to-br from-sky-400 to-blue-600",
+    icon: CalendarGlyph,
+    tile: "#1971C2",
+    accent: "#A5D8FF",
     home: "/calendar",
     owns: ["/calendar", "/cycle"],
     tabs: [
@@ -174,8 +183,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "groups",
     label: "그룹",
-    icon: UsersRound,
-    tone: "bg-gradient-to-br from-amber-400 to-yellow-600",
+    icon: GroupsGlyph,
+    tile: "#B35C00",
+    accent: "#FFE066",
     home: "/groups",
     owns: ["/groups"],
     // 찾기·랭킹은 `/groups` 화면 안에 있다 — 하단바엔 실제 화면 둘만.
@@ -189,8 +199,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "community",
     label: "커뮤니티",
-    icon: Newspaper,
-    tone: "bg-gradient-to-br from-violet-400 to-purple-600",
+    icon: CommunityGlyph,
+    tile: "#6741D9",
+    accent: "#D0BFFF",
     home: "/community",
     owns: ["/community"],
     tabs: [
@@ -203,8 +214,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "coach",
     label: "헬쑤쌤",
-    icon: GraduationCap,
-    tone: "bg-gradient-to-br from-teal-400 to-cyan-600",
+    icon: CoachGlyph,
+    tile: "#3B5BDB",
+    accent: "#BAC8FF",
     home: "/coach",
     owns: ["/coach"],
     debugFlag: "helssu-coach",
@@ -215,8 +227,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     // 맞춤 운동(라이트 990원, 2026-10-01) — 세부 부위 추천·부위·균형. 라이트 이상이거나 `fit` 스위치가 켜졌을 때.
     id: "fit",
     label: "맞춤 운동",
-    icon: Activity,
-    tone: "bg-gradient-to-br from-brand to-sky-600",
+    icon: FitGlyph,
+    tile: "#0C8599",
+    accent: "#99E9F2",
     home: "/fit",
     owns: ["/fit"],
     debugFlag: "fit",
@@ -232,8 +245,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     // 아직 공개 전 — 자기 스위치(`ai-trainer`)를 따른다.
     id: "ai-trainer",
     label: "AI 트레이너",
-    icon: Sparkles,
-    tone: "bg-gradient-to-br from-brand to-teal-600",
+    icon: AiTrainerGlyph,
+    tile: "#087F5B",
+    accent: "#63E6BE",
     home: "/ai-trainer",
     owns: ["/ai-trainer"],
     debugFlag: "ai-trainer",
@@ -243,8 +257,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     // 다짐(2026-10-06 개편) — 앱이 기록으로 판정하는 행동 다짐. 리스트·생성·현황·그룹별.
     id: "commitments",
     label: "다짐",
-    icon: Target,
-    tone: "bg-gradient-to-br from-rose-400 to-orange-500",
+    icon: CommitmentsGlyph,
+    tile: "#C92A2A",
+    accent: "#FFC9C9",
     home: "/commitments",
     owns: ["/commitments"],
     tabs: [
@@ -257,8 +272,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
   {
     id: "support",
     label: "고객센터",
-    icon: MessageCircle,
-    tone: "bg-gradient-to-br from-blue-500 to-indigo-600",
+    icon: SupportGlyph,
+    tile: "#495057",
+    accent: "#A5D8FF",
     home: "/support",
     owns: ["/support"],
     tabs: [],
@@ -267,8 +283,9 @@ export const LAUNCHER_APPS: LauncherApp[] = [
     id: "pet",
     debugFlag: "pet",
     label: "펫",
-    icon: PawPrint,
-    tone: "bg-gradient-to-br from-pink-400 to-rose-600",
+    icon: PetGlyph,
+    tile: "#C2255C",
+    accent: "#FCC2D7",
     home: "/pet",
     owns: ["/pet"],
     // 다짐은 2026-10-06 자기 앱(다짐)으로 나갔다 — 펫은 화면이 하나뿐이라 런처 바를 쓴다.

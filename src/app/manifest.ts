@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const PWA_ICON_VERSION = "20261001";
+const PWA_ICON_VERSION = "20261217";
 
 /**
  * PWA 매니페스트.

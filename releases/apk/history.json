@@ -1,5 +1,20 @@
 [
   {
+    "file": "helssu-v1.0.13-14-aef5fb2-20261217-1749.apk",
+    "dir": "releases/apk/2026-12-17",
+    "sha256": "17d574b247a855209e99b8368f7cb2abe9929f31b149b7456946796217e1f807",
+    "versionName": "1.0.13",
+    "versionCode": 14,
+    "commit": "aef5fb2",
+    "builtAt": "2026-12-17T08:49:03.877Z",
+    "buildType": "debug",
+    "sizeBytes": 10000569,
+    "verified": false,
+    "note": "",
+    "logcat": "",
+    "rebuiltAs": []
+  },
+  {
     "file": "helssu-v1.0.7-8-04d422d-20261008-1735-dirty-mlkit-play-services-10mb.apk",
     "dir": "releases/apk/2026-10-08",
     "sha256": "329e08387c6d3a7e67333c61d4b399af34d5d0966804fc68e55e872e4f285bc0",

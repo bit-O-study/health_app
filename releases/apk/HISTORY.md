@@ -5,6 +5,7 @@
 
 | 빌드(KST) | 버전 | 커밋 | 파일 | 크기 | 검증 | 비고 |
 | --- | --- | --- | --- | ---: | :---: | --- |
+| 2026-12-17 17:49 | 1.0.13 (14) | `aef5fb2` | `releases/apk/2026-12-17/helssu-v1.0.13-14-aef5fb2-20261217-1749.apk` | 9.5 MB | — |  |
 | 2026-10-08 17:35 | 1.0.7 (8) | `04d422d` | `releases/apk/2026-10-08/helssu-v1.0.7-8-04d422d-20261008-1735-dirty-mlkit-play-services-10mb.apk` | 9.5 MB | — | mlkit-play-services-10mb |
 | 2026-10-07 16:25 | 1.0.6 (7) | `31d36e4` | `releases/apk/2026-10-07/helssu-v1.0.6-7-31d36e4-20261007-1625-dirty-helssu-name-body-comp-device-ocr.apk` | 50.6 MB | — | helssu-name-body-comp-device-ocr |
 | 2026-09-29 15:49 | 1.0.5 (6) | `0b8e850` | `releases/apk/2026-09-29/helssu-v1.0.5-6-0b8e850-20260929-1549-dirty-jimkkun-rebrand.apk` | 9.2 MB | — | jimkkun-rebrand (동일 빌드 재현 1회) |

@@ -84,33 +84,38 @@ describe("지도 화면 연결", () => {
   });
 });
 
-describe("카카오 지도 손으로 움직이기", () => {
+describe("카카오 지도는 내 위치에 고정 (2026-12-21)", () => {
   const map = readFileSync("src/features/running/components/live-run-map.tsx", "utf8");
   const kakao = readFileSync("src/features/running/components/kakao-run-map.tsx", "utf8");
 
-  it("끌면 따라가기를 멈추고, 따라갈 때만 가운데로 옮긴다", () => {
-    expect(kakao).toContain('"dragstart"');
-    expect(kakao).toContain("if (fol) map.setCenter(center)");
-    expect(map).toContain("onUserMove={userMoved}");
-    expect(kakao).toContain('"dragend"');
+  it("손으로 끌기·두 손가락/두 번 눌러 확대를 막는다", () => {
+    expect(kakao).toContain("draggable: false");
+    expect(kakao).toContain("map.setDraggable(false)");
+    expect(kakao).toContain("map.setZoomable(false)");
+    expect(kakao).toContain("disableDoubleClickZoom: true");
+    expect(kakao).not.toContain('"dragstart"');
+    expect(kakao).not.toContain('"dragend"');
   });
 
-  it("확대는 +/- 버튼이 바뀔 때만 — 두 손가락 확대를 되돌리지 않는다", () => {
+  it("위치가 들어올 때마다 항상 내 위치를 가운데로", () => {
+    expect(kakao).toMatch(/\n {4}map\.setCenter\(center\);/);
+    expect(kakao).not.toContain("follow");
+    expect(map).not.toContain("follow");
+  });
+
+  it("칸 크기가 바뀌어도(회전 등) 다시 내 위치를 가운데로", () => {
+    expect(kakao).toContain("map.relayout(); recenter();");
+  });
+
+  it("확대는 +/- 버튼이 바뀔 때만", () => {
     expect(kakao).toContain("if (z !== a.zoom)");
+    expect(map).toContain('aria-label="지도 확대"');
+    expect(map).toContain('aria-label="지도 축소"');
   });
 
-  it("'내 위치' 버튼으로 다시 따라가기", () => {
-    expect(map).toContain('data-testid="map-recenter"');
-    expect(map).toContain("onClick={recenter}");
-  });
-
-  it("손을 떼고 8초 지나면 저절로 다시 GPS 를 따라간다", () => {
-    expect(map).toContain("export const RESUME_FOLLOW_MS = 8_000;");
-    expect(map).toContain("setTimeout(() => setFollow(true), RESUME_FOLLOW_MS)");
-  });
-
-  it("위 상태 표시줄이 끌기를 가로막지 않는다", () => {
-    expect(map).toContain("pointer-events-none absolute inset-x-3 top-3");
+  it("끌 수 없으니 '내 위치로' 버튼·8초 뒤 따라가기는 없다", () => {
+    expect(map).not.toContain("map-recenter");
+    expect(map).not.toContain("RESUME_FOLLOW_MS");
   });
 });
 

@@ -12,13 +12,19 @@ import { KAKAO_LOAD_TIMEOUT_MS, kakaoMapSdkUrl, osmZoomToKakaoLevel, routeSegmen
 
 /* 카카오 지도 SDK 중 여기서 쓰는 부분만. */
 type LatLng = object;
-type MapObj = { setCenter: (c: LatLng) => void; setLevel: (l: number) => void; relayout: () => void };
+type MapObj = {
+  setCenter: (c: LatLng) => void;
+  setLevel: (l: number) => void;
+  relayout: () => void;
+  setDraggable: (d: boolean) => void;
+  setZoomable: (z: boolean) => void;
+};
 type Removable = { setMap: (m: MapObj | null) => void };
 type Overlay = Removable & { setPosition: (p: LatLng) => void };
 type KakaoMaps = {
   load: (cb: () => void) => void;
   LatLng: new (lat: number, lng: number) => LatLng;
-  Map: new (el: HTMLElement, o: { center: LatLng; level: number; draggable?: boolean }) => MapObj;
+  Map: new (el: HTMLElement, o: { center: LatLng; level: number; draggable?: boolean; scrollwheel?: boolean; disableDoubleClickZoom?: boolean }) => MapObj;
   Polyline: new (o: { map: MapObj; path: LatLng[]; strokeWeight: number; strokeColor: string; strokeOpacity: number; strokeStyle?: string }) => Removable;
   CustomOverlay: new (o: { map: MapObj; position: LatLng; content: HTMLElement; zIndex?: number; yAnchor?: number; xAnchor?: number }) => Overlay;
   event: { addListener: (target: MapObj, type: string, cb: () => void) => void };
@@ -65,27 +71,21 @@ function kmBadge(km: number): HTMLElement {
   return el;
 }
 
-export function KakaoRunMap({ apiKey, points, position, signal, zoom, follow, onUserMove, onFail }: {
+export function KakaoRunMap({ apiKey, points, position, signal, zoom, onFail }: {
   apiKey: string;
   points: readonly GeoPoint[];
   /** 지도 가운데 — 부모가 위치를 찾은 뒤에만 그린다. */
   position: Pick<GeoPoint, "lat" | "lng">;
   signal: number;
   zoom: number;
-  /** true 면 위치가 들어올 때마다 지도 가운데를 내 위치로. 손으로 끌면 부모가 false 로 바꾼다. */
-  follow: boolean;
-  /** 사용자가 지도를 끌었다(따라가기 멈춤). */
-  onUserMove: () => void;
   onFail: () => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
-  const api = useRef<{ maps: KakaoMaps; map: MapObj; lines: Removable[]; me: Overlay | null; kms: Removable[]; kmCount: number; zoom: number; follow: boolean } | null>(null);
-  const latest = useRef({ points, position, signal, zoom, follow });
-  latest.current = { points, position, signal, zoom, follow };
+  const api = useRef<{ maps: KakaoMaps; map: MapObj; lines: Removable[]; me: Overlay | null; kms: Removable[]; kmCount: number; zoom: number } | null>(null);
+  const latest = useRef({ points, position, signal, zoom });
+  latest.current = { points, position, signal, zoom };
   const failRef = useRef(onFail);
   failRef.current = onFail;
-  const moveRef = useRef(onUserMove);
-  moveRef.current = onUserMove;
 
   // 지도 만들기 — 한 번. 첫 그림(tilesloaded)이 제한 시간 안에 안 오면 실패로 본다(무료 한도 초과 등).
   useEffect(() => {
@@ -99,33 +99,45 @@ export function KakaoRunMap({ apiKey, points, position, signal, zoom, follow, on
       const { position: c, zoom: z } = latest.current;
       let map: MapObj;
       try {
-        map = new maps.Map(el.current, { center: new maps.LatLng(c.lat, c.lng), level: osmZoomToKakaoLevel(z) });
+        // 지도는 내 위치에 고정한다(2026-12-21) — 손으로 끌기·두 손가락/두 번 눌러 확대를 막는다.
+        // 뛰다가 손이 닿아 지도가 딴 데로 가 버리면 안 된다. 확대·축소는 +/- 버튼으로만.
+        map = new maps.Map(el.current, {
+          center: new maps.LatLng(c.lat, c.lng),
+          level: osmZoomToKakaoLevel(z),
+          draggable: false,
+          scrollwheel: false,
+          disableDoubleClickZoom: true,
+        });
+        map.setDraggable(false);
+        map.setZoomable(false);
       } catch { failRef.current(); return; }
       maps.event.addListener(map, "tilesloaded", () => { loaded = true; });
-      // 손으로 끌면 따라가기를 멈춘다 — 안 그러면 다음 위치(약 1초)에 바로 제자리로 돌아간다.
-      maps.event.addListener(map, "dragstart", () => moveRef.current());
-      // 손을 뗀 때부터 다시 세도록 끝날 때도 알린다(부모가 몇 초 뒤 따라가기를 되살린다).
-      maps.event.addListener(map, "dragend", () => moveRef.current());
       timer = window.setTimeout(() => { if (!loaded && !cancelled) failRef.current(); }, KAKAO_LOAD_TIMEOUT_MS);
-      api.current = { maps, map, lines: [], me: null, kms: [], kmCount: 0, zoom: z, follow: true };
-      observer = new ResizeObserver(() => map.relayout());
+      api.current = { maps, map, lines: [], me: null, kms: [], kmCount: 0, zoom: z };
+      // 칸 크기가 바뀌면(회전 등) relayout 만으로는 가운데가 틀어진다 — 내 위치로 다시 맞춘다.
+      observer = new ResizeObserver(() => { map.relayout(); recenter(); });
       observer.observe(el.current);
       draw();
     });
     return () => { cancelled = true; window.clearTimeout(timer); observer?.disconnect(); api.current = null; };
   }, [apiKey]);
 
+  function recenter() {
+    const a = api.current;
+    if (!a) return;
+    const { position: c } = latest.current;
+    a.map.setCenter(new a.maps.LatLng(c.lat, c.lng));
+  }
+
   function draw() {
     const a = api.current;
     if (!a) return;
     const { maps, map } = a;
-    const { points: pts, position: c, signal: sig, zoom: z, follow: fol } = latest.current;
+    const { points: pts, position: c, signal: sig, zoom: z } = latest.current;
     const center = new maps.LatLng(c.lat, c.lng);
-    // 확대는 +/- 버튼을 눌렀을 때만 바꾼다 — 두 손가락으로 확대한 걸 다음 위치에서 되돌리지 않게.
     if (z !== a.zoom) { map.setLevel(osmZoomToKakaoLevel(z)); a.zoom = z; }
-    // 가운데 맞추기는 따라가는 중이거나, '내 위치'로 막 돌아왔을 때만.
-    if (fol) map.setCenter(center);
-    a.follow = fol;
+    // 항상 내 위치가 가운데.
+    map.setCenter(center);
     for (const l of a.lines) l.setMap(null);
     a.lines = [];
     for (const seg of routeSegments(pts)) {
@@ -144,7 +156,7 @@ export function KakaoRunMap({ apiKey, points, position, signal, zoom, follow, on
     a.me = new maps.CustomOverlay({ map, position: center, content: dot(Boolean(sig)), zIndex: 3 });
   }
 
-  useEffect(draw, [points, position, signal, zoom, follow]);
+  useEffect(draw, [points, position, signal, zoom]);
 
   return <div ref={el} data-testid="kakao-run-map" data-map-provider="kakao" className="absolute inset-0 z-0" />;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
 /**
  * 운동 세션 타이머 영속 저장소. 시작/일시정지 시각만 보관하고 UI 가 매초 elapsed 를 계산.
  * 새로고침해도 진행 중인 타이머가 유지된다.
@@ -9,6 +11,9 @@
  */
 
 const TIMER_KEY = "heltch.workout.timer";
+const WorkoutLiveTimer = registerPlugin<{
+  update(options: { runningSince?: number; pausedElapsed?: string }): Promise<void>;
+}>("WorkoutLiveTimer");
 
 export type TimerState = {
   /** Health Connect 중복 방지에 쓰는 운동 세션 고유 ID. 구버전 저장본에는 없을 수 있다. */
@@ -50,13 +55,24 @@ export function readTimer(): TimerState | null {
   }
 }
 
-export function writeTimer(s: TimerState | null) {
+export function writeTimer(
+  s: TimerState | null,
+  { syncNotification = true } = {},
+) {
   if (typeof window === "undefined") return;
   try {
     if (s === null) localStorage.removeItem(TIMER_KEY);
     else localStorage.setItem(TIMER_KEY, JSON.stringify(s));
   } catch {
     /* noop */
+  }
+  if (syncNotification && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("WorkoutLiveTimer")) {
+    const display = !s
+      ? {}
+      : s.pausedAt === null
+        ? { runningSince: s.startedAt - s.accumulated }
+        : { pausedElapsed: formatElapsed(s.accumulated) };
+    void WorkoutLiveTimer.update(display).catch(() => {});
   }
 }
 

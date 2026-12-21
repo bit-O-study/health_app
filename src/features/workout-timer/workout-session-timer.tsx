@@ -323,9 +323,9 @@ function WorkoutSessionTimerBody({
         setState(fresh);
         return;
       }
-      // 같은 날: 실행/일시정지 상태를 그대로 복원.
-      writeTimer(restored);
     }
+    // 같은 날의 상태를 복원하고, 세션이 없으면 남은 라이브 알림도 정리한다.
+    writeTimer(restored);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(restored);
     // saveDuration 은 closure 로 고정 — deps 에 넣을 필요 없음
@@ -357,7 +357,7 @@ function WorkoutSessionTimerBody({
         }
         // 저장된 실행 상태를 갱신한다. 공백 길이로 운동 여부를 판정하지 않는다.
         // setState 없이 localStorage 만 갱신(startedAt/accumulated 불변).
-        writeTimer({ ...state, lastSeenAt: Date.now() });
+        writeTimer({ ...state, lastSeenAt: Date.now() }, { syncNotification: false });
       }
       // 경과 시간 표시는 LiveElapsed 가 자체 틱으로 갱신 → 여기선 리렌더 불필요.
     }, 1000);
@@ -374,7 +374,7 @@ function WorkoutSessionTimerBody({
       if (!cur || cur.pausedAt !== null) return;
       const rec = reconcileResume(cur, Date.now());
       if (rec) {
-        writeTimer(rec);
+        writeTimer(rec, { syncNotification: false });
         setState(rec);
       }
     }

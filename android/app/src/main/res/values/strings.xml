@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">헬쑤</string>
     <string name="title_activity_main">헬쑤</string>
+    <string name="workout_live_timer_channel">운동 타이머</string>
+    <string name="workout_live_timer_running">운동 중</string>
+    <string name="workout_live_timer_paused">운동 일시정지</string>
     <string name="package_name">app.helssu.twa</string>
     <string name="custom_url_scheme">app.helssu.twa</string>
     <!-- 카카오 네이티브 SDK(공유 버튼 카드) -->

@@ -526,6 +526,7 @@ export function DietBoard({
           onRemovePhoto={(url) => removePhoto(adding, url)}
           onDraw={() => setDrawing(adding)}
           onClose={() => setAdding(null)}
+          onMealChange={(m) => { setSelectedMeal(m); setAdding(m); }}
           onAdd={(input) => addFood(adding, input)}
         />
       ) : null}
@@ -1280,17 +1281,18 @@ function QuantityEditor({
 
   const QTYS = [0.5, 1, 1.5, 2, 3];
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-8 pt-4">
+    <>
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-3">
       <button
         type="button"
         onClick={onBack}
-        className="text-sm font-semibold text-zinc-500 dark:text-zinc-400"
+        className="min-h-11 text-base font-semibold text-zinc-500 dark:text-zinc-400"
       >
         ← 목록으로
       </button>
       <div>
-        <p className="text-lg font-bold text-zinc-950 dark:text-zinc-50">{food.name}</p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="text-xl font-bold text-zinc-950 dark:text-zinc-50">{food.name}</p>
+        <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
           {eggServing
             ? eggUnit
               ? `기준 ${eggUnit.amount} · ${Math.round(food.kcal * eggUnit.factor)}kcal`
@@ -1368,7 +1370,7 @@ function QuantityEditor({
                 key={g}
                 type="button"
                 onClick={() => setGrams(String(g))}
-                className="rounded-full border border-zinc-300 px-2.5 py-1 text-xs font-semibold text-zinc-600 dark:border-zinc-600 dark:text-zinc-300"
+                className="min-h-10 rounded-full border border-zinc-300 px-3.5 text-sm font-semibold text-zinc-600 dark:border-zinc-600 dark:text-zinc-300"
               >
                 {g}g
               </button>
@@ -1384,7 +1386,7 @@ function QuantityEditor({
                 key={n}
                 type="button"
                 onClick={() => setQty(n)}
-                className={`h-10 min-w-[3rem] rounded-xl px-3 text-sm font-bold transition ${
+                className={`h-12 min-w-[3.5rem] rounded-xl px-3 text-base font-bold transition ${
                   qty === n
                     ? "bg-brand text-white dark:text-zinc-950"
                     : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
@@ -1398,23 +1400,26 @@ function QuantityEditor({
       )}
 
       <div className="rounded-xl bg-brand-soft p-3 text-center">
-        <span className="text-xs font-semibold text-brand">
+        <span className="text-sm font-semibold text-brand">
           {amountLabel} · 단 {r1(food.protein * factor)} · 탄 {r1(food.carbs * factor)} · 지 {r1(food.fat * factor)}
         </span>
         <p className="text-2xl font-bold tabular-nums text-brand">
           {kcal} kcal
         </p>
       </div>
-
+    </div>
+    {/* 담기 버튼은 맨 아래에 붙여 홈 버튼 줄 위로 띄운다(.sheet-safe-bottom) */}
+    <div className="sheet-safe-bottom shrink-0 border-t border-zinc-200 bg-white px-4 pt-3 dark:border-zinc-800 dark:bg-zinc-900">
       <button
         type="button"
         onClick={confirm}
         disabled={Boolean(eggServing && !eggPortion)}
-        className="h-12 w-full rounded-xl bg-brand text-base font-bold text-white dark:text-zinc-950 transition hover:bg-brand/90 disabled:opacity-50"
+        className="min-h-[3.25rem] w-full rounded-2xl bg-brand text-base font-bold text-white dark:text-zinc-950 transition hover:bg-brand/90 disabled:opacity-50"
       >
         담기
       </button>
     </div>
+    </>
   );
 }
 
@@ -1430,6 +1435,7 @@ function AddFoodDialog({
   onAddPhoto,
   onRemovePhoto,
   onDraw,
+  onMealChange,
 }: {
   meal: Meal;
   items: FoodLog[];
@@ -1442,8 +1448,10 @@ function AddFoodDialog({
   onAddPhoto: (url: string) => void;
   onRemovePhoto: (url: string) => void;
   onDraw: () => void;
+  onMealChange: (meal: Meal) => void;
 }) {
   useBackClose(true, onClose);
+  const [extraOpen, setExtraOpen] = useState(false);
   const [mode, setMode] = useState<"search" | "manual">("search");
   const [q, setQ] = useState("");
   const local = useFoodSearch("local", q, 200);
@@ -1487,197 +1495,253 @@ function AddFoodDialog({
   // AI 사진 분석은 뺐다(2026-12-08, 호출마다 비용). 사진이 없으면 그림일기로.
   const modes: Array<"search" | "manual"> = ["search", "manual"];
 
+  // 🔴 음식 담기는 아래에서 올라오는 큰 모달(2026-12-21). 예전 전체 화면 페이지는 맨 아래
+  //    '담기' 버튼이 휴대폰 홈 버튼 줄과 겹쳤다 — 맨 아래 줄은 .sheet-safe-bottom 으로 띄운다.
+  //    너무 작으면 보기 힘들다는 요청대로 화면 93% 높이, 글자·버튼을 키웠다.
+  const addedKcal = Math.round(items.reduce((sum, it) => sum + it.kcal, 0));
+  const timeLabel = time ? fmtClock(time) : "시간 없음";
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${MEAL_LABEL[meal]} 추가`} className="fixed inset-0 z-[70] m-0 flex flex-col bg-zinc-50 dark:bg-zinc-950">
-      <div className="flex items-center justify-between border-b border-zinc-200 px-4 pb-2 pt-[max(env(safe-area-inset-top),0.75rem)] dark:border-zinc-800">
-        <span className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-          {MEAL_LABEL[meal]} 추가
-        </span>
-        <button
-          type="button"
-          aria-label="닫기"
-          onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-        >
-          <X aria-hidden="true" size={18} />
-        </button>
-      </div>
-
-      {/* 게시물 사진 — 끼니당 여러 장 (오늘이면 촬영·앨범, 과거면 앨범). 첫 장이 대표 */}
-      <div className="border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
-        <MultiPhotoPicker
-          photos={photos}
-          onAdd={onAddPhoto}
-          onRemove={onRemovePhoto}
-          onDraw={onDraw}
-          isToday={isToday}
-          label={`${MEAL_LABEL[meal]} 사진`}
-        />
-      </div>
-
-      {/* 먹은 시간 — 등록 시 함께 기록 */}
-      <div className="flex items-center gap-2 border-b border-zinc-100 px-4 py-2.5 dark:border-zinc-800">
-        <span className="text-xs font-bold text-zinc-500">먹은 시간</span>
-        <input
-          type="time"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-          aria-label="먹은 시간"
-          className="h-9 rounded-lg border border-zinc-300 bg-white px-2 text-sm outline-none focus:border-brand/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        />
-      </div>
-
-      {/* 이미 담은 음식(읽기 전용) — 삭제·수정은 게시물 상세에서 */}
-      {items.length > 0 ? (
-        <div className="border-b border-zinc-100 px-4 py-2 dark:border-zinc-800">
-          <p className="mb-1 text-xs font-bold text-muted">담은 음식</p>
-          <ul className="flex flex-col gap-1">
-            {items.map((it) => (
-              <li key={it.rowKey ?? it.id} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm text-zinc-700 dark:text-zinc-200">
-                  {it.name}
-                  <span className="ml-1 text-xs text-muted">
-                    {it.amount ? `${it.amount} · ` : ""}
-                    {Math.round(it.kcal)}kcal
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      <div className="flex gap-1 px-4 pt-3">
-        {modes.map((m) => (
+    <div
+      className="fixed inset-0 z-[70] m-0 flex items-end justify-center bg-black/45"
+      data-testid="add-food-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${MEAL_LABEL[meal]} 추가`}
+        data-testid="add-food-sheet"
+        className="flex h-[93dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl dark:bg-zinc-900"
+      >
+        <div aria-hidden="true" className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+        <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-1.5">
+          <span className="text-lg font-bold text-zinc-900 dark:text-zinc-100">음식 담기</span>
           <button
-            key={m}
             type="button"
-            onClick={() => {
-              setMode(m);
-              setPicked(null);
-            }}
-            aria-pressed={mode === m}
-            className={`food-entry-mode min-h-11 flex-1 border-b-2 text-sm font-semibold transition ${
-              mode === m
-                ? "border-foreground text-foreground"
-                : "border-transparent text-muted"
-            }`}
+            aria-label="닫기"
+            onClick={onClose}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
           >
-            {m === "search" ? "검색" : "직접 입력"}
+            <X aria-hidden="true" size={20} />
           </button>
-        ))}
-      </div>
+        </div>
 
-      {mode === "manual" ? (
-        <ManualForm
-          meal={meal}
-          onSubmit={(input) => {
-            addWithTime(input);
-            onClose();
-          }}
-        />
-      ) : picked ? (
-        <QuantityEditor
-          food={picked}
-          meal={meal}
-          onBack={() => setPicked(null)}
-          onConfirm={(input) => {
-            addWithTime(input);
-            setPicked(null);
-          }}
-        />
-      ) : (
-        <>
-          <div className="food-search-field mx-4 mt-3 flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-900">
-            <Search aria-hidden="true" size={16} className="shrink-0 text-muted" />
-            <input
-              autoFocus
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
+        {/* 끼니는 모달 안에서 바로 바꾼다 */}
+        <div role="group" aria-label="끼니" className="flex shrink-0 gap-1.5 px-4 pb-2">
+          {MEALS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={m === meal}
+              data-testid={`add-food-meal-${m}`}
+              onClick={() => {
+                if (m === meal) return;
+                setPicked(null);
+                onMealChange(m);
               }}
-              placeholder="음식 검색 (예: 닭가슴살, 초성 ㄷㄱㅅ)"
-              aria-label="음식 검색"
-              className="food-search-input h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-400 dark:text-zinc-100"
-            />
-          </div>
-          {/* 🔴 검색창을 열자마자 보이는 건 **내가 실제로 먹던 것**이어야 한다(2026-09-25).
-              예전엔 빈 검색어에 정적 음식 사전이 그대로 쏟아져서, 매일 같은 걸 먹는
-              사람도 그 안에서 자기 음식을 다시 찾아내야 했다. */}
-          {q.trim() === "" && mine.length > 0 ? (
-            <div className="mx-4 mt-3">
-              <p className="mb-1.5 text-xs font-bold text-muted">최근 먹은 것</p>
-              <ul className="flex flex-wrap gap-1.5" data-testid="recent-foods">
-                {mine.map((f) => (
-                  <li key={f.key}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addWithTime(quickFoodInput(f, meal, time || null));
-                        onClose();
-                      }}
-                      aria-label={`${f.name} 담기`}
-                      className="app-press inline-flex h-9 max-w-[15rem] items-center gap-1 rounded-full bg-zinc-100 px-3 text-xs font-semibold text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-200"
-                    >
-                      <Plus aria-hidden="true" size={13} className="text-muted" />
-                      <span className="truncate">{f.name}</span>
-                      <span className="text-muted">{Math.round(f.kcal)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              className={`min-h-11 flex-1 rounded-full text-sm font-bold transition ${
+                m === meal
+                  ? "bg-brand text-white dark:text-zinc-950"
+                  : "bg-zinc-100 text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300"
+              }`}
+            >
+              {MEAL_LABEL[m]}
+            </button>
+          ))}
+        </div>
+
+        {/* 사진·먹은 시간 — 평소엔 한 줄로 접어 검색 칸을 넓힌다 */}
+        <div className="shrink-0 border-b border-zinc-100 px-4 dark:border-zinc-800">
+          <button
+            type="button"
+            aria-expanded={extraOpen}
+            onClick={() => setExtraOpen((v) => !v)}
+            className="flex min-h-11 w-full items-center gap-2 text-left text-sm"
+          >
+            <Camera aria-hidden="true" size={16} className="text-muted" />
+            <span className="flex-1 text-zinc-700 dark:text-zinc-200">
+              사진 {photos.length}장 · 먹은 시간 {timeLabel}
+            </span>
+            <span className="text-xs font-semibold text-brand">{extraOpen ? "접기" : "바꾸기"}</span>
+          </button>
+          {extraOpen ? (
+            <div className="space-y-3 pb-3">
+              <MultiPhotoPicker
+                photos={photos}
+                onAdd={onAddPhoto}
+                onRemove={onRemovePhoto}
+                onDraw={onDraw}
+                isToday={isToday}
+                label={`${MEAL_LABEL[meal]} 사진`}
+              />
+              <label className="flex items-center gap-2">
+                <span className="text-sm font-bold text-zinc-500">먹은 시간</span>
+                <input
+                  type="time"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  aria-label="먹은 시간"
+                  className="h-11 rounded-xl border border-zinc-300 bg-white px-3 text-base outline-none focus:border-brand/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              </label>
             </div>
           ) : null}
-          <ul className="mt-2 flex-1 divide-y divide-zinc-100 overflow-y-auto px-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] dark:divide-zinc-800">
-            {foodSearchLoading && results.length === 0 ? (
-              <li className="flex items-center justify-center gap-2 py-10 text-sm text-muted">
-                <Loader2 aria-hidden="true" size={16} className="animate-spin" />
-                음식 목록 불러오는 중…
-              </li>
-            ) : results.length === 0 ? (
-              <li className="py-10 text-center text-sm text-muted">
-                검색 결과가 없어요. ‘직접 입력’으로 추가하세요.
-              </li>
-            ) : (
-              results.map((f) => {
-                const serving = getEggServing(f);
-                const portion = serving ? getEggPortion(serving, 1) : null;
-                const shown = portion ? {
-                  amount: portion.amount,
-                  kcal: Math.round(f.kcal * portion.factor),
-                  protein: Math.round(f.protein * portion.factor * 10) / 10,
-                  carbs: Math.round(f.carbs * portion.factor * 10) / 10,
-                  fat: Math.round(f.fat * portion.factor * 10) / 10,
-                } : f;
-                return (
-                  <li key={f.id}>
-                    <button
-                      type="button"
-                      onClick={() => setPicked(f)}
-                      className="flex min-h-16 w-full items-center gap-3 py-3 text-left"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-                          {f.name}
-                        </p>
-                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                          {shown.amount} · <span className="font-semibold text-foreground">{shown.kcal}kcal</span>
-                        </p>
-                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                          단 {shown.protein}g · 탄 {shown.carbs}g · 지 {shown.fat}g
-                        </p>
-                      </div>
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-white dark:text-zinc-950">
-                        <Plus aria-hidden="true" size={16} />
-                      </span>
-                    </button>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-        </>
-      )}
+        </div>
+
+        <div className="flex shrink-0 gap-1 px-4 pt-1">
+          {modes.map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setMode(m);
+                setPicked(null);
+              }}
+              aria-pressed={mode === m}
+              className={`food-entry-mode min-h-11 flex-1 border-b-2 text-base font-semibold transition ${
+                mode === m
+                  ? "border-foreground text-foreground"
+                  : "border-transparent text-muted"
+              }`}
+            >
+              {m === "search" ? "검색" : "직접 입력"}
+            </button>
+          ))}
+        </div>
+
+        {mode === "manual" ? (
+          <ManualForm
+            meal={meal}
+            onSubmit={(input) => {
+              addWithTime(input);
+              onClose();
+            }}
+          />
+        ) : picked ? (
+          <QuantityEditor
+            food={picked}
+            meal={meal}
+            onBack={() => setPicked(null)}
+            onConfirm={(input) => {
+              addWithTime(input);
+              setPicked(null);
+            }}
+          />
+        ) : (
+          <>
+            <div className="food-search-field mx-4 mt-3 flex shrink-0 items-center gap-2 rounded-2xl border-2 border-brand/50 bg-white px-3 dark:bg-zinc-900">
+              <Search aria-hidden="true" size={18} className="shrink-0 text-muted" />
+              <input
+                autoFocus
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                }}
+                placeholder="음식 검색 (예: 닭가슴살, 초성 ㄷㄱㅅ)"
+                aria-label="음식 검색"
+                className="food-search-input h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-400 dark:text-zinc-100"
+              />
+            </div>
+            {/* 🔴 검색창을 열자마자 보이는 건 **내가 실제로 먹던 것**이어야 한다(2026-09-25).
+                예전엔 빈 검색어에 정적 음식 사전이 그대로 쏟아져서, 매일 같은 걸 먹는
+                사람도 그 안에서 자기 음식을 다시 찾아내야 했다. */}
+            {q.trim() === "" && mine.length > 0 ? (
+              <div className="mx-4 mt-3 shrink-0">
+                <p className="mb-1.5 text-sm font-bold text-muted">자주 먹은 것 · 누르면 바로 담겨요</p>
+                <ul className="flex flex-wrap gap-2" data-testid="recent-foods">
+                  {mine.map((f) => (
+                    <li key={f.key}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addWithTime(quickFoodInput(f, meal, time || null));
+                        }}
+                        aria-label={`${f.name} 담기`}
+                        className="app-press inline-flex h-10 max-w-[15rem] items-center gap-1 rounded-full bg-brand-soft px-3.5 text-sm font-semibold text-brand"
+                      >
+                        <Plus aria-hidden="true" size={14} />
+                        <span className="truncate">{f.name}</span>
+                        <span className="opacity-70">{Math.round(f.kcal)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <ul className="mt-2 min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto px-4 pb-4 dark:divide-zinc-800">
+              {foodSearchLoading && results.length === 0 ? (
+                <li className="flex items-center justify-center gap-2 py-10 text-base text-muted">
+                  <Loader2 aria-hidden="true" size={18} className="animate-spin" />
+                  음식 목록 불러오는 중…
+                </li>
+              ) : results.length === 0 ? (
+                <li className="py-10 text-center text-base text-muted">
+                  검색 결과가 없어요. ‘직접 입력’으로 추가하세요.
+                </li>
+              ) : (
+                results.map((f) => {
+                  const serving = getEggServing(f);
+                  const portion = serving ? getEggPortion(serving, 1) : null;
+                  const shown = portion ? {
+                    amount: portion.amount,
+                    kcal: Math.round(f.kcal * portion.factor),
+                    protein: Math.round(f.protein * portion.factor * 10) / 10,
+                    carbs: Math.round(f.carbs * portion.factor * 10) / 10,
+                    fat: Math.round(f.fat * portion.factor * 10) / 10,
+                  } : f;
+                  return (
+                    <li key={f.id}>
+                      <button
+                        type="button"
+                        onClick={() => setPicked(f)}
+                        className="flex min-h-[4.5rem] w-full items-center gap-3 py-3 text-left"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                            {f.name}
+                          </p>
+                          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
+                            {shown.amount} · <span className="font-semibold text-foreground">{shown.kcal}kcal</span>
+                          </p>
+                          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
+                            단 {shown.protein}g · 탄 {shown.carbs}g · 지 {shown.fat}g
+                          </p>
+                        </div>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white dark:text-zinc-950">
+                          <Plus aria-hidden="true" size={20} />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </>
+        )}
+
+        {/* 맨 아래 줄 — 담은 음식과 완료. 양 고르기 중에는 그 화면의 담기 버튼이 이 자리에 온다. */}
+        {picked && mode === "search" ? null : (
+          <div data-testid="add-food-tray" className="sheet-safe-bottom flex shrink-0 items-center gap-3 border-t border-zinc-200 bg-white px-4 pt-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                {MEAL_LABEL[meal]}에 담은 음식 {items.length}개
+              </p>
+              <p className="truncate text-base font-bold text-zinc-900 dark:text-zinc-100">
+                {items.length > 0 ? `${addedKcal}kcal · ${items.map((it) => it.name).join(", ")}` : "아직 없어요"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-12 shrink-0 rounded-2xl bg-brand px-6 text-base font-bold text-white dark:text-zinc-950"
+            >
+              완료
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1701,7 +1765,7 @@ function ManualForm({
     const field =
       "h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 text-base outline-none focus:border-brand/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
     return (
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 pt-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pt-3 pb-4">
         <label className="block">
           <span className="mb-1 block text-xs font-bold text-zinc-500">음식 이름</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 직접 만든 도시락" className={field} />

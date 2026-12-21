@@ -30,10 +30,10 @@ test("식단·주간·커뮤니티 기능 진입", async ({ page }) => {
   await signUpAndOnboard(page);
   await page.goto("/diet?view=search");
   await page.getByRole("button",{name:"아침 음식 찾기",exact:true}).click();
-  await expect(page.getByText("아침 추가",{exact:true})).toBeVisible();
+  await expect(page.getByRole("dialog",{name:"아침 추가"})).toBeVisible();
   await page.getByRole("button",{name:"닫기",exact:true}).click();
   await expect(page).toHaveURL(/\/diet\?view=search$/);
-  await expect(page.getByText("아침 추가", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog",{name:"아침 추가"})).toHaveCount(0);
   await page.goto("/diet?view=photos");
   await expect(page.getByRole("region",{name:"사진기록"})).toBeVisible();
   await page.goto("/calendar?view=week&d=2027-01-01");

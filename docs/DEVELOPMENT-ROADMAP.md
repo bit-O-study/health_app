@@ -2,6 +2,20 @@
 
 ## 2026-12-01 실내·야외 러닝 정확도와 화면 개선 (사용자 전체 요청 목록)
 
+- [진행중] 2026-12-21 운동 탭 실내 런닝 고도화·수동 완료(별도 health-indoor-fix-20261221, 기준 b62ba597).
+  - [완료] 조사: 기존 코끝 흔들림·115걸음/분 이상 판정이 걷기를 제외하고 작은 달리기 신호도 0으로 처리하는 조건 재현. 사용자 후속 고도화 요청으로 얼굴 임계값 조정 대신 전신 보행 판정으로 교체. 기존 얼굴 판정 파일은 원본 보존.
+  - [완료] 구현: 기존 앱과 같은 MediaPipe 0.10.20 PoseLandmarker lite 사용, 어깨·골반·무릎·발목 신뢰도/화면 이탈 검사, 몸통 크기로 보정한 좌우 교대 움직임, 연속 3걸음으로 시작, 걷기·뛰기(박자 기반 추정)·정지 안내. 머리 흔들기와 양발 동시 뜀은 걸음에서 제외. 가림·인식 공백의 시간을 누적하지 않음.
+  - [완료] 사용자 요청 수동 완료: 높이는 기존 데이터 구조에 맞춰 경사도(정수 0~15%)로 가정(확인 질문에 아직 답 없음), 속도 0초과~30km/h, 시간 1~300분. 입력값으로 즉시 완료 또는 수동 타이머, 계산 거리=평균속도×시간, 걸음 미측정(null). 5%·6km/h·30분 → 3km/1800초. 운동 완료 snapshot에도 속도·경사 반영, 영구 루틴 변경 없음. 운동 기록은 기존 정수 분 반올림 규칙, 런닝 기록은 초 단위 유지.
+  - [완료] 수동/카메라 중복 완료 방지, 화면 숨김 시 일시정지, 준비 25초 제한, 로딩 중 수동 전환·언마운트 시 뒤늦게 도착한 스트림/모델 해제. 카메라 영상은 전송하지 않으며 인식은 브라우저에서 수행. 수동 타이머는 누적 시간을 이어서 목표 시간까지 진행.
+  - [완료] Node 24 / Vitest 7파일 77개 통과: indoor-gait, indoor-run-manual, indoor-run-in-workout, run-session, run-save-single-source, guided-workout-layout, workout-condition. 합성 보행 60/80/110/168/210걸음/분·40/100ms 샘플, 정지·가림·재개·잡음 검증. 증거 .verify/unit-final.json.
+  - [완료] 전체 tsc --noEmit --incremental false 통과. 신규/교체 파일 대상 ESLint 오류0. guided-workout.tsx는 수정 전후 동일한 기존 set-state-in-effect 오류1(652행)·경고9 유지(.verify/lint-baseline.json). 전체 커밋 게이트는 미실행, 커밋·푸시 없음.
+  - [완료] Edge headless 390×844 / http://127.0.0.1:3191/.verify/index.html 실제 컴포넌트에 합성 pose 좌표·canvas 스트림 주입: 걷기·뛰기 전환, 미검출 누적중지, 분석오류, 수동 입력값 완료·중복방지, 유효성, 타이머 일시정지/재개, 준비중 수동전환, 권한거부 대체 등 9개 확인. .verify/gait-browser.cjs 및 gait-browser-result.json. .verify/manual-form.png 직접 시각 확인, 가로 넘침 없음.
+  - [완료] 실제 CDN/WASM/pose lite 모델 로딩 및 빈 canvas 추론 smoke 통과(.verify/real-model-result.json). 첫 시도는 샌드박스 ERR_NETWORK_ACCESS_DENIED, 네트워크 권한 승인 후 재검증 성공. API 참고: https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js .
+  - [완료] 2026-12-21 사용자 운영 반영 요청 후 최신 main 28a44cb0 통합. 전체 단위 테스트 4,432개 통과·1개 skip(4워커), 현재 운영 DB 스키마 119개 통과, 전체 tsc 통과. 전체 ESLint는 기존 guided-workout set-state-in-effect 1건 유지, 배포 lint:gate 신규 오류0 통과. 수동 폼은 항상 어두운 운동 화면이라 기존 UI 색상 가드의 해당 목록에 추가. 증거 .verify/unit-all-final.json, schema-current.log, lint-all.json, tsc-final.log.
+  - [완료] Next 16 webpack 프로덕션 빌드: 컴파일·타입·정적 페이지25개 및 BUILD_ID 생성 확인(.verify/build-final.log). Google Fonts 통신 차단은 네트워크 승인 재시도로 해결. 로컬 standalone 복사 제약을 피한 VERCEL=1 검증이며 실제 Windows standalone 패키징은 배포 Actions에서 확인.
+  - [진행중] 사용자의 “반영해줘” 지시에 따라 운영 반영. 배포 직전 최신 main f256fd51의 식단 검색 개선을 함께 보존. 현재 운영 공개 설정과 SSH DB 연결 사용; 이전 DB의 schema 6실패는 운영 결과가 아님. 전체 E2E 명령은 mobile-chromium / http://127.0.0.1:3192 에서 account-fixture 온보딩→routine의 30초 navigation 제한으로 1실패, --max-failures=1에 따라 501개 미실행(임시계정1개 삭제). .verify/e2e-final.log. 대상 컴포넌트 9개 브라우저 검사는 통과했으나 앱 전체 E2E 통과로 보지 않음.
+  - [대기] 실제 휴대폰·실제 보행 영상으로 걸음 정확도/가림/발열 확인. 합성 입력과 모델 로딩 smoke는 실제 사람 인식 정확도 검증이 아님.
+
 - [진행중] 사용자 요청: 캐릭터 제거, 왼쪽 3단 기록/오른쪽 실시간 지도, GPS 속도 정확도 점검.
   - [완료] 조사: 불량 위치에서도 기기 속도 사용, GPS 중단 뒤 속도 잔류, 좌표 순간속도 요동 확인.
   - [진행중] 구현: 위치·시간·속도 검증, 짧은 속도 평활화, 신호 만료 처리, 지도/3단 지표 구성.

@@ -245,7 +245,7 @@ describe("UI 검수 3단계 — 홈 알림 안내", () => {
 
 describe("UI 검수 5-1 — 보조 글자색 전체 가드", () => {
   // 항상 어두운 바탕(영상·카메라·게임형·운동 모드)은 text-muted(라이트 기준 회색)가 안 보이므로 예외.
-  const ALWAYS_DARK = /teaching-reels|guided-workout|indoor-run-panel|rest-timer|running-mobile-gate|proof-member-sheet|gym-room|muscle-body-view|pet-studio|meal-scanner|try-workout-sheet|reel-single|reports-manager|workout-session-timer/;
+  const ALWAYS_DARK = /teaching-reels|guided-workout|indoor-run-panel|indoor-run-manual-form|rest-timer|running-mobile-gate|proof-member-sheet|gym-room|muscle-body-view|pet-studio|meal-scanner|try-workout-sheet|reel-single|reports-manager|workout-session-timer/;
 
   function walk(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(resolve(process.cwd(), dir))) {

@@ -81,14 +81,16 @@ describe("화면 연결", () => {
     expect(gw).toMatch(/\{indoorRunActive \? \(\n\s+<IndoorRunPanel[\s\S]{0,400}\) : \(\n\s+<>\n\s+<NextVideoPreload/);
     expect(gw).toContain(") : indoorRunActive ? null : (");
     expect(gw).toContain("onRecord={completeIndoorRun}");
-    expect(gw).toContain("onWithoutCamera={complete}");
+    expect(gw).toContain("initialSpeed={item.speed}");
+    expect(gw).toContain("initialIncline={item.incline}");
   });
 
-  it("완료하면 뛴 만큼 기록 — 운동 기록은 실제 분, 런닝 기록은 1분 이상일 때 실내·걸음·거리 0", () => {
+  it("완료하면 실제 시간·입력값 기록 — 수동 속도·경사 반영, 런닝 기록은 1분 이상", () => {
     const gw = read("src/features/workout-timer/guided-workout.tsx");
-    expect(gw).toContain("dispatch(\"done\", undefined, { durationMin: recordedMinutes(result.runSec) });");
+    expect(gw).toContain("durationMin: recordedMinutes(result.runSec)");
+    expect(gw).toContain('result.tracking === "manual" ? { speed: result.avgKmh, incline: result.incline } : {}');
     expect(gw).toContain("if (result.runSec >= MIN_RUN_RECORD_SEC) {");
-    expect(gw).toMatch(/mode: "indoor",[\s\S]{0,300}distanceM: 0,\n\s+steps: result.steps,\n\s+context: null,\n\s+fromWorkout: true,/);
+    expect(gw).toMatch(/mode: "indoor",[\s\S]{0,450}distanceM: result.distanceM,[\s\S]{0,200}steps: result.steps,\n\s+context: null,\n\s+fromWorkout: true,/);
   });
 
   it("설정은 계정에 — 개인설정 스위치 → profiles.indoor_run_mode → 운동 모드까지 이어진다", () => {
@@ -109,9 +111,9 @@ describe("화면 연결", () => {
   it("패널 — 결과 카드에서 '다음 운동으로', 화면이 꺼지면 일시정지, 뛰는 동안 화면 꺼짐 방지, 새 판정기", () => {
     const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
     expect(panel).toContain("{isLast ? \"완료하고 종료\" : \"다음 운동으로\"}");
-    expect(panel).toContain("document.visibilityState === \"hidden\" && phaseRef.current === \"running\"");
-    expect(panel).toContain("wakeLock?.request(\"screen\")");
-    expect(panel).toContain("feedRunDetect(");
+    expect(panel).toMatch(/document.visibilityState === "hidden" &&\s*\(phaseRef.current === "running"/);
+    expect(panel).toMatch(/wakeLock\s*\?\.request\("screen"\)/);
+    expect(panel).toContain("feedGait(");
     expect(panel).not.toContain("runIntensityFromBounce");
   });
 
@@ -119,8 +121,8 @@ describe("화면 연결", () => {
     const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
     expect(panel).not.toMatch(/running-game|zen-scene|three/);
     expect(panel).toContain("useEffect(() => stopCamera, [])");
-    expect(panel).toContain("landmarkerRef.current?.close?.()");
-    expect(panel).toContain("getTracks().forEach((t) => t.stop())");
+    expect(panel).toContain("landmarkerRef.current?.close()");
+    expect(panel).toMatch(/getTracks\(\)\.forEach\(\(?t\)? => t.stop\(\)\)/);
   });
 
   it("운동 앱 '오늘' 메뉴에는 런닝 버튼이 없다", () => {

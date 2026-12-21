@@ -1418,7 +1418,7 @@ export function GuidedOverlay({
     requested: "done" | "skipped",
     doneCount?: number,
     /** 실내 런닝 — 계획 시간 대신 실제로 뛴 시간(분)으로 기록. */
-    override?: { durationMin: number },
+    override?: { durationMin: number; speed?: number | null; incline?: number | null },
   ) {
     if (workingRef.current || finishing || !item) return;
     workingRef.current = true;
@@ -1439,7 +1439,7 @@ export function GuidedOverlay({
               reps: editCondReps,
             }
           : item; // advance 직전에 캡쳐
-    const based: GuidedItem = override && base.kind !== "main" ? { ...base, durationMin: override.durationMin } : base;
+    const based: GuidedItem = override && base.kind !== "main" ? { ...base, ...override } : base;
     // 끝낸 세트의 실제 값으로 기록한다. 세트를 몇 개 하고 넘기면 '건너뜀'이 아니라 **한 만큼 완료**다.
     const doneN = based.kind === "main" ? (doneCount ?? (requested === "skipped" ? setsDone : 0)) : 0;
     const snap =
@@ -1509,16 +1509,21 @@ export function GuidedOverlay({
           mode: "indoor",
           startedAt: result.startedAt,
           endedAt: result.endedAt,
-          // 거리는 걸음으로 어림한 값이라 기록엔 넣지 않는다(이달 거리 목표가 부풀지 않게, 2026-12-17 결정).
-          distanceM: 0,
+          // 카메라는 거리 0, 수동은 사용자가 입력한 평균 속도×시간으로 계산한다.
+          distanceM: result.distanceM,
+          avgKmh: result.avgKmh,
+          incline: result.incline,
           steps: result.steps,
           context: null,
           fromWorkout: true,
         },
-        `실내 런닝 ${Math.round(result.runSec / 60)}분`,
+        `실내 런닝${result.tracking === "manual" ? " (수동)" : ""} ${Math.round(result.runSec / 60)}분`,
       ).catch(() => {});
     }
-    dispatch("done", undefined, { durationMin: recordedMinutes(result.runSec) });
+    dispatch("done", undefined, {
+      durationMin: recordedMinutes(result.runSec),
+      ...(result.tracking === "manual" ? { speed: result.avgKmh, incline: result.incline } : {}),
+    });
   }
   function skip() {
     dispatch("skipped");
@@ -1763,7 +1768,8 @@ export function GuidedOverlay({
                 key={item.rowId}
                 durationMin={item.durationMin}
                 onRecord={completeIndoorRun}
-                onWithoutCamera={complete}
+                initialSpeed={item.speed}
+                initialIncline={item.incline}
                 disabled={working}
                 isLast={isLast}
               />

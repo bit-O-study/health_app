@@ -42,6 +42,9 @@ type Landmarker = {
 };
 type WakeLock = { release: () => Promise<void> };
 const LOST_AFTER_MS = 1500;
+/** 영상 자리·시간 카드 크기 고정 — 단계가 바뀌어도 화면이 밀리지 않게. */
+const STAGE = "h-[min(40vh,340px)]";
+const CARD = "h-[232px]";
 /** framing = 카메라·인식은 켜졌고 사용자가 위치를 맞추는 중(시간은 아직 안 쌓인다). */
 type Phase = "ready" | "loading" | "framing" | "running" | "paused" | "done" | "error";
 
@@ -454,7 +457,7 @@ export function IndoorRunPanel({
     <div
       data-testid="indoor-run-card"
       data-phase={phase}
-      className="mt-4 flex w-full flex-col items-center gap-2 rounded-3xl border border-white/10 bg-white/5 px-4 py-4 backdrop-blur-md"
+      className={`${CARD} mt-4 flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl border border-white/10 bg-white/5 px-4 py-4 backdrop-blur-md`}
     >
       <p className="text-xs font-medium text-zinc-400">
         {manual
@@ -485,11 +488,15 @@ export function IndoorRunPanel({
       </div>
       <p
         role="status"
-        data-testid={phase === "running" ? "indoor-run-state" : undefined}
+        data-testid={phase === "running" ? "indoor-run-state" : phase === "error" ? "indoor-run-error" : undefined}
         data-moving={phase === "running" ? (moving ? "1" : "0") : undefined}
-        className="text-center text-xs leading-5 text-zinc-400"
+        className={`line-clamp-2 flex h-10 items-center justify-center text-center text-xs leading-5 ${
+          phase === "error" ? "text-amber-300" : "text-zinc-400"
+        }`}
       >
-        {phase === "running"
+        {phase === "error"
+          ? error
+          : phase === "running"
           ? manual
             ? `목표 ${clockLabel(target)} · 쉴 때는 중지를 눌러 주세요`
             : `${hint} · 걷거나 뛰는 동안만 쌓여요`
@@ -503,17 +510,11 @@ export function IndoorRunPanel({
           ? `목표 ${clockLabel(target)} 달성 · 아래를 밀어 완료해요`
           : `목표 ${clockLabel(target)} · 카메라를 켜면 위에 내 모습이 보여요`}
       </p>
-      {phase === "error" ? (
-        <p
-          role="status"
-          data-testid="indoor-run-error"
-          className="w-full rounded-2xl bg-amber-500/10 p-3 text-sm leading-6 text-amber-100 ring-1 ring-amber-400/30"
-        >
-          {error}
-        </p>
-      ) : null}
-      {phase === "done" ? null : (
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+      {/* 버튼 줄은 끝난 뒤에도 자리를 지킨다(숨김만) — 카드 크기가 변하지 않게. */}
+      <div
+        aria-hidden={phase === "done" ? true : undefined}
+        className={`mt-1 flex h-10 items-center justify-center gap-2 ${phase === "done" ? "invisible" : ""}`}
+      >
           {phase === "running" ? (
             <button type="button" onClick={pause} className={`${pill} bg-white text-zinc-950 hover:bg-zinc-200`}>
               <Pause aria-hidden="true" size={15} />
@@ -560,53 +561,67 @@ export function IndoorRunPanel({
             <SlidersHorizontal aria-hidden="true" size={15} />
             수동 입력
           </button>
-        </div>
-      )}
+      </div>
     </div>
   );
   return (
     <>
-      {/* 영상 자리 — 카메라를 켜기 전엔 원래 운동 영상, 켜면 내 모습. video 는 늘 붙어 있어야 ref 로 스트림을 건다. */}
+      {/* 🔴 영상 자리 — 크기 고정(2026-12-22 사용자: 시작해도 UI 가 바뀌지 않게).
+          안내 문구 · 준비 중 · 카메라가 모두 같은 상자 안에서 바뀐다. video 는 늘 붙어 있어야 ref 로 스트림을 건다. */}
       <div data-testid="indoor-run-panel" data-phase={phase} className="w-full">
-        {showCamera ? null : idle}
-        {/* 영상 자리 안내(2026-12-22 사용자) — 운동 영상 대신, 어떻게 세워 두면 되는지와 무엇으로 기록되는지. */}
-        {showCamera || manual ? null : (
-          <div
-            data-testid="indoor-run-guide"
-            className="mx-auto flex w-full max-w-md flex-col items-center gap-3 bg-white/[0.04] px-6 py-8 text-center"
-          >
-            <span className="flex items-center gap-1 text-brand" aria-hidden="true">
-              <Smartphone size={26} />
-              <PersonStanding size={30} />
-            </span>
-            <p className="text-lg font-semibold text-zinc-50">상체가 잘 보이게 휴대폰을 세워 주세요</p>
-            <p className="text-sm leading-6 text-zinc-300">
-              걷거나 뛸 때 상체가 흔들리는 것으로 시간이 기록돼요.
-              <br />
-              다리는 안 보여도 괜찮아요.
-            </p>
-          </div>
-        )}
+        {idle}
         <div
-          data-testid="indoor-run-camera"
-          className={`relative mx-auto aspect-[4/5] max-h-[42vh] w-full max-w-md overflow-hidden bg-black ${
-            showCamera ? "" : "hidden"
-          }`}
+          data-testid="indoor-run-stage"
+          className={`${STAGE} relative mx-auto w-full max-w-md overflow-hidden bg-black`}
         >
           <video
             ref={videoRef}
             playsInline
             muted
             aria-label="런닝머신 카메라"
-            className="h-full w-full object-contain [transform:scaleX(-1)]"
+            className={`absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)] ${showCamera ? "" : "invisible"}`}
           />
           <canvas
             ref={overlayRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)]"
+            className={`pointer-events-none absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)] ${showCamera ? "" : "invisible"}`}
           />
+          {/* 카메라를 켜기 전 — 어떻게 세워 두면 되는지와 무엇으로 기록되는지(같은 상자 안). */}
+          {showCamera ? null : (
+            <div
+              data-testid="indoor-run-guide"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-zinc-900 px-6 text-center"
+            >
+              <span className="flex items-center gap-1 text-brand" aria-hidden="true">
+                <Smartphone size={26} />
+                <PersonStanding size={30} />
+              </span>
+              {manual ? (
+                <>
+                  <p className="text-lg font-semibold text-zinc-50">수동 타이머로 기록해요</p>
+                  <p className="text-sm leading-6 text-zinc-300">
+                    {manual.speedKmh}km/h · 경사 {manual.incline}%
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-lg font-semibold text-zinc-50">상체가 잘 보이게 휴대폰을 세워 주세요</p>
+                  <p className="text-sm leading-6 text-zinc-300">
+                    걷거나 뛸 때 상체가 흔들리는 것으로 시간이 기록돼요.
+                    <br />
+                    다리는 안 보여도 괜찮아요.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+          {phase === "loading" ? (
+            <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-zinc-300">
+              카메라 준비 중…
+            </p>
+          ) : null}
           {/* 잘 잡히면 아무것도 띄우지 않고, 안 잡힐 때만 작게 '인식 실패'. */}
-          {lost && phase !== "loading" ? (
+          {lost && showCamera && phase !== "loading" ? (
             <p
               role="status"
               data-testid="indoor-run-lost"

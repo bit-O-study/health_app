@@ -56,7 +56,8 @@ describe("런닝머신 — 기존 운동 모드 구조 그대로", () => {
     expect(gw).toContain("idle={<NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />}");
     const panelProps = gw.slice(gw.indexOf("<IndoorRunPanel"), gw.indexOf("/>", gw.indexOf("idle={")) + 2);
     expect(panelProps).not.toContain("<ItemVisual");
-    expect(panel).toContain("{showCamera ? null : idle}");
+    expect(panel).toContain("{idle}");
+    expect(panel).toContain('className={`absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)] ${showCamera ? "" : "invisible"}`}');
   });
 
   it("시간 카드는 이름·속도·경사 줄 아래(플랭크 타이머 자리)에 그린다", () => {
@@ -96,7 +97,7 @@ describe("런닝머신 카메라 — 순서대로 (카메라 켜기 → 위치 �
     expect(panel).not.toContain("몸이 잘 보여요");
     expect(panel).not.toContain("상체만 보여요");
     expect(panel).toContain('data-testid="indoor-run-lost"');
-    expect(panel).toMatch(/\{lost && phase !== "loading" \? \(/);
+    expect(panel).toMatch(/\{lost && showCamera && phase !== "loading" \? \(/);
     expect(panel).toContain("const LOST_AFTER_MS = 1500;");
     expect(panel).toContain("const nowLost = !ok && ts - (lostSince.current ?? ts) >= LOST_AFTER_MS;");
   });
@@ -111,7 +112,7 @@ describe("영상 자리 안내 — 상체가 잘 보이게, 상체 흔들림으�
     expect(panel).toContain('data-testid="indoor-run-guide"');
     expect(panel).toContain("상체가 잘 보이게 휴대폰을 세워 주세요");
     expect(panel).toContain("걷거나 뛸 때 상체가 흔들리는 것으로 시간이 기록돼요.");
-    expect(panel).toContain("{showCamera || manual ? null : (");
+    expect(panel).toMatch(/\{showCamera \? null : \(\s*<div\s*data-testid="indoor-run-guide"/);
   });
 
   it("안내대로 다리가 가려져도 어깨 흔들림으로 판정한다", () => {
@@ -124,5 +125,22 @@ describe("위치 맞추기 — 카메라 화면을 보면서 바로 시작", () 
   it("framing 중엔 카메라 위에도 '이대로 시작'", () => {
     expect(panel).toContain('data-testid="indoor-run-begin-overlay"');
     expect(panel).toMatch(/\{phase === "framing" \? \(\s*<button[\s\S]{0,120}indoor-run-begin-overlay"\s*onClick=\{confirmStart\}/);
+  });
+});
+
+describe("크기 고정 — 시작해도 화면 크기가 변하지 않게 (2026-12-22 사용자)", () => {
+  it("영상 자리는 안내·준비·카메라가 한 상자, 높이 고정", () => {
+    expect(panel).toContain('const STAGE = "h-[min(40vh,340px)]";');
+    expect(panel).toContain("className={`${STAGE} relative mx-auto w-full max-w-md overflow-hidden bg-black`}");
+    expect(panel).not.toMatch(/showCamera \? "" : "hidden"/);
+    expect(panel).not.toContain("aspect-[");
+  });
+
+  it("시간 카드도 높이 고정 — 안내·오류는 두 줄 칸, 버튼 줄은 끝나도 자리 유지", () => {
+    expect(panel).toContain('const CARD = "h-[232px]";');
+    expect(panel).toContain("className={`${CARD} mt-4 flex");
+    expect(panel).toContain("line-clamp-2 flex h-10 items-center");
+    expect(panel).toContain('phase === "error" ? "indoor-run-error"');
+    expect(panel).toContain('mt-1 flex h-10 items-center justify-center gap-2 ${phase === "done" ? "invisible" : ""}');
   });
 });

@@ -1517,7 +1517,7 @@ export function GuidedOverlay({
           context: null,
           fromWorkout: true,
         },
-        `실내 런닝${result.tracking === "manual" ? " (수동)" : ""} ${Math.round(result.runSec / 60)}분`,
+        `런닝머신${result.tracking === "manual" ? " (수동)" : ""} ${Math.round(result.runSec / 60)}분`,
       ).catch(() => {});
     }
     dispatch("done", undefined, {

@@ -2,26 +2,49 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * 2026-12-22 사용자: "수동 완료 버튼인지 모르겠어", "걸음수는 필요없어".
+ * 2026-12-22 사용자: "수동 완료 버튼인지 모르겠어", "걸음수는 필요없어",
+ * "발끝까지 필요 없게, 잘 보이게 세팅해 달라는 문구로", "시작 버튼 밑에 있으니까 불편",
+ * "전체적으로 다시 디자인", "운동 이름도 실내 런닝이 아니라 런닝머신으로".
  */
 const panel = readFileSync("src/features/workout-timer/indoor-run-panel.tsx", "utf8");
 const form = readFileSync("src/features/workout-timer/indoor-run-manual-form.tsx", "utf8");
+const gait = readFileSync("src/features/workout-timer/indoor-gait.ts", "utf8");
+const catalog = readFileSync("src/features/routine/conditioning-catalog.ts", "utf8");
 
-describe("실내 런닝 수동 완료 버튼·걸음 수", () => {
-  it("수동 완료는 채운 바탕·아이콘·두 줄 라벨의 버튼", () => {
-    const btn = panel.slice(panel.indexOf('data-testid="indoor-run-direct"'));
-    expect(btn).toContain("bg-white/[0.14]");
-    expect(btn).toContain("<SlidersHorizontal");
-    expect(btn).toContain(">수동 완료</span>");
-    expect(btn).toContain("경사 · 속도 · 시간 입력");
+describe("런닝머신 화면", () => {
+  it("카메라 시작과 수동 입력은 나란히 같은 크기의 두 칸", () => {
+    const group = panel.slice(panel.indexOf('aria-label="기록 방법"'));
+    expect(panel).toContain('<div className="grid grid-cols-2 gap-2" role="group" aria-label="기록 방법">');
+    expect(group.indexOf('data-testid="indoor-run-start"')).toBeLessThan(group.indexOf('data-testid="indoor-run-direct"'));
+    expect(group).toContain(">수동 입력</span>");
+    expect(group).toContain("<SlidersHorizontal");
     expect(panel).not.toContain("높이 · 속도 · 시간으로 수동 완료");
   });
 
-  it("운동 화면에 걸음 수·걸음/분을 보이지 않는다", () => {
+  it("발끝·어깨부터 같은 자세 요구 없이 '잘 보이게 세워 달라'는 안내", () => {
+    expect(panel).not.toContain("발끝");
+    expect(gait).not.toMatch(/"[^"]*발끝[^"]*"/);
+    expect(gait).toContain('"카메라에 몸이 잘 보이도록 휴대폰을 세워 주세요"');
+    expect(panel).toContain("카메라에 몸이 잘 보이도록 위치를 맞춰 주세요.");
+  });
+
+  it("걸음 수·걸음/분을 보이지 않는다", () => {
     expect(panel).not.toContain("indoor-run-steps");
     expect(panel).not.toContain("추정 걸음");
     expect(panel).not.toContain("걸음/분");
-    expect(panel).not.toContain("걸음`");
     expect(form).not.toContain("걸음 수는 기록하지 않아요");
+  });
+
+  it("이름은 런닝머신 — 화면 제목·운동 항목·운동 기록 메모", () => {
+    expect(panel).toContain('<h2 className="text-xl font-bold">런닝머신</h2>');
+    expect(panel).not.toContain("실내 걷기 · 런닝");
+    expect(catalog).toMatch(/id: "running",\s*name: "런닝머신",/);
+    expect(readFileSync("src/features/workout-timer/guided-workout.tsx", "utf8")).toContain("`런닝머신${result.tracking === \"manual\" ? \" (수동)\" : \"\"}");
+  });
+
+  it("시간 카드에 굵은 진행 막대, 목표(분·속도·경사)를 머리에", () => {
+    expect(panel).toContain('role="progressbar"');
+    expect(panel).toContain('aria-label="운동 목표 진행률"');
+    expect(panel).toContain("`목표 ${Math.max(1, Math.round(target / 60))}분`");
   });
 });

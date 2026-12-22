@@ -37,7 +37,7 @@ export default async function PersonalSettingsPage() {
             <PrefToggle
               prefKey="indoorRunMode"
               initial={profile?.indoorRunMode ?? true}
-              title="런닝은 실내 런닝 모드로"
+              title="런닝머신은 기록 화면으로"
               icon="run"
             />
           </div>

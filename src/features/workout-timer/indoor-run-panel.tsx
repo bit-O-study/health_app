@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Pause, Play, SlidersHorizontal } from "lucide-react";
+import { Camera, Check, Footprints, Pause, PersonStanding, Play, SlidersHorizontal, Smartphone } from "lucide-react";
 import {
   clockLabel,
   recordedLabel,
@@ -156,7 +156,7 @@ export function IndoorRunPanel({
         );
       } catch {
         fail(
-          "움직임 인식이 멈췄어요. 다시 시도하거나 수동으로 완료해 주세요. 누적 기록은 유지돼요."
+          "움직임 인식이 멈췄어요. 다시 시도하거나 '수동 입력'으로 기록해 주세요. 누적 기록은 유지돼요."
         );
         return;
       }
@@ -248,7 +248,7 @@ export function IndoorRunPanel({
     const token = generation.current;
     loadTimer.current = setTimeout(() => {
       if (token === generation.current)
-        fail("준비가 지연되고 있어요. 다시 시도하거나 수동으로 완료해 주세요.");
+        fail("준비가 지연되고 있어요. 다시 시도하거나 '수동 입력'으로 기록해 주세요.");
     }, 25_000);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -306,8 +306,8 @@ export function IndoorRunPanel({
       const name = e instanceof Error ? `${e.name} ${e.message}` : "";
       fail(
         /denied|permission|NotAllowed/i.test(name)
-          ? "카메라 권한이 꺼져 있어요. 권한을 허용하거나 수동으로 완료해 주세요."
-          : "카메라를 준비하지 못했어요. 인터넷 연결을 확인하거나 수동으로 완료해 주세요."
+          ? "카메라 권한이 꺼져 있어요. 권한을 허용하거나 '수동 입력'으로 기록해 주세요."
+          : "카메라를 준비하지 못했어요. 인터넷 연결을 확인하거나 '수동 입력'으로 기록해 주세요."
       );
     }
   }
@@ -358,200 +358,230 @@ export function IndoorRunPanel({
         onCancel={() => setShowManual(false)}
       />
     );
+  // 🔴 런닝머신 화면 전체 개편(2026-12-22) — 위에서부터 이름·목표 → 시간 카드 → 카메라/안내/결과 → 버튼.
+  //    전신 자세를 요구하지 않고 휴대폰을 잘 보이게 세워 달라고만 안내한다. 걸음 수는 보이지 않는다.
+  const goalParts = [
+    `목표 ${Math.max(1, Math.round(target / 60))}분`,
+    (manual?.speedKmh ?? initialSpeed) ? `${manual?.speedKmh ?? initialSpeed}km/h` : null,
+    (manual?.incline ?? initialIncline) != null ? `경사 ${manual?.incline ?? initialIncline}%` : null,
+  ].filter(Boolean);
+  const progress = runProgress(runSec, target);
+  const status =
+    phase === "running"
+      ? manual
+        ? "타이머 기록 중 · 쉴 때는 일시정지를 눌러 주세요"
+        : hint
+      : phase === "loading"
+      ? "카메라·움직임 인식 준비 중…"
+      : phase === "paused"
+      ? "일시정지 · 누적 기록은 유지돼요"
+      : null;
   return (
-    <div data-testid="indoor-run-panel" data-phase={phase} className="w-full">
-      <div className="relative aspect-[4/5] max-h-[46vh] w-full overflow-hidden bg-zinc-950 sm:rounded-2xl">
+    <div
+      data-testid="indoor-run-panel"
+      data-phase={phase}
+      className="w-full space-y-3 px-4 pb-4 pt-3 text-zinc-100"
+    >
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-zinc-400">
+            {manual ? "수동 타이머" : "카메라 자동 인식"}
+          </p>
+          <h2 className="text-xl font-bold">런닝머신</h2>
+        </div>
+        <p className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-zinc-200">
+          {goalParts.join(" · ")}
+        </p>
+      </div>
+
+      {phase !== "done" ? (
+        <div className="rounded-3xl bg-white/[0.06] p-4 ring-1 ring-white/10">
+          <p className="text-xs text-zinc-400">
+            {manual ? "타이머 시간" : "인식된 운동 시간"}
+          </p>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <b data-testid="indoor-run-time" className="text-4xl font-bold tabular-nums">
+              {clockLabel(runSec)}
+            </b>
+            <span className="text-sm text-zinc-400">/ {clockLabel(target)}</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="운동 목표 진행률"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress * 100)}
+            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/10"
+          >
+            <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} />
+          </div>
+          {status ? (
+            <p
+              role="status"
+              data-testid={phase === "running" ? "indoor-run-state" : undefined}
+              data-moving={phase === "running" ? (moving ? "1" : "0") : undefined}
+              className="mt-3 flex items-center gap-2 text-sm text-zinc-200"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  phase === "running" && (manual || moving) ? "bg-brand" : "bg-zinc-500"
+                }`}
+              />
+              {status}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* 카메라 — 켜져 있을 때만 보인다. video 는 늘 붙어 있어야 ref 로 스트림을 건다. */}
+      <div
+        className={`relative aspect-[4/5] max-h-[40vh] w-full overflow-hidden rounded-3xl bg-black ${
+          showCamera ? "" : "hidden"
+        }`}
+      >
         <video
           ref={videoRef}
           playsInline
           muted
-          aria-label="실내 런닝 카메라"
-          className={`h-full w-full object-contain [transform:scaleX(-1)] ${
-            showCamera ? "" : "hidden"
-          }`}
+          aria-label="런닝머신 카메라"
+          className="h-full w-full object-contain [transform:scaleX(-1)]"
         />
-        <span className="absolute right-3 top-3 rounded-full bg-black/70 px-3 py-1 text-xs text-zinc-100">
-          {manual ? "수동 타이머" : "실내 걷기 · 런닝"}
-        </span>
-        {phase === "running" ? (
-          <div
-            role="status"
-            data-testid="indoor-run-state"
-            data-moving={moving ? "1" : "0"}
-            className="absolute inset-x-3 bottom-3 rounded-xl bg-black/80 px-4 py-3 text-center text-sm text-zinc-100"
-          >
-            {manual ? "타이머 기록 중 · 쉴 때는 일시정지를 눌러 주세요" : hint}
-          </div>
-        ) : null}
-        {phase !== "running" && phase !== "loading" ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-zinc-100">
-            {phase === "done" ? (
-              <>
-                <Check aria-hidden="true" size={32} />
-                <p
-                  data-testid="indoor-run-result"
-                  className="text-xl font-semibold"
-                >
-                  {recordedLabel(runSec)} 운동했어요
-                </p>
-                <p className="text-sm text-zinc-400">
-                  {manual
-                    ? `수동 · ${manual.speedKmh}km/h · 경사 ${manual.incline}%`
-                    : "카메라로 인식한 운동 시간"}
-                </p>
-                <p className="text-xs text-zinc-400">
-                  아래 완료 버튼을 누르면 기록돼요.
-                </p>
-              </>
-            ) : phase === "error" ? (
-              <p
-                role="status"
-                data-testid="indoor-run-error"
-                className="text-sm leading-6"
-              >
-                {error}
-              </p>
-            ) : phase === "paused" ? (
-              <>
-                <Pause aria-hidden="true" size={30} />
-                <p>일시정지 · {clockLabel(runSec)}</p>
-                <p className="text-sm text-zinc-400">누적 기록은 유지돼요.</p>
-              </>
-            ) : (
-              <>
-                <Camera aria-hidden="true" size={30} />
-                <p className="text-sm leading-6">
-                  휴대폰을 고정하고
-                  <br />
-                  어깨부터 발끝까지 보이게 서 주세요.
-                  <br />
-                  제자리 걷기와 뛰기를 함께 인식해요.
-                </p>
-                <p className="text-xs text-zinc-400">
-                  카메라 기록은 추정값이에요.
-                  <br />
-                  인식이 어려우면 수동으로 완료할 수 있어요.
-                </p>
-              </>
-            )}
-          </div>
-        ) : null}
-        {phase === "loading" ? (
-          <p
-            role="status"
-            className="absolute inset-x-3 bottom-3 rounded-xl bg-black/80 p-3 text-center text-sm text-zinc-100"
-          >
-            카메라·움직임 인식 준비 중…
-          </p>
-        ) : null}
       </div>
-      <div className="space-y-3 px-4 pt-3">
-        {phase !== "done" ? (
-          <>
-            <div className="flex items-end justify-between gap-3 text-zinc-100">
-              <div>
-                <p className="text-xs text-zinc-400">
-                  {manual ? "타이머 시간" : "인식된 운동 시간"}
-                </p>
-                <b
-                  data-testid="indoor-run-time"
-                  className="text-2xl tabular-nums"
-                >
-                  {clockLabel(runSec)}
-                </b>
-                <span className="ml-2 text-xs text-zinc-400">
-                  / {clockLabel(target)}
+
+      {phase === "ready" && !manual ? (
+        <div className="rounded-3xl bg-white/[0.06] p-4 ring-1 ring-white/10">
+          <p className="mb-3 text-base font-semibold">카메라로 기록하려면</p>
+          <ul className="space-y-3 text-sm text-zinc-200">
+            {[
+              { icon: <Smartphone size={18} aria-hidden="true" />, text: "휴대폰을 거치대나 계기판에 움직이지 않게 세워 주세요." },
+              { icon: <PersonStanding size={18} aria-hidden="true" />, text: "카메라에 몸이 잘 보이도록 위치를 맞춰 주세요." },
+              { icon: <Footprints size={18} aria-hidden="true" />, text: "걷거나 뛰는 동안만 시간이 쌓여요." },
+            ].map((tip) => (
+              <li key={tip.text} className="flex items-start gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
+                  {tip.icon}
                 </span>
-              </div>
-            </div>
-            <progress
-              aria-label="운동 목표 진행률"
-              value={runProgress(runSec, target)}
-              max={1}
-              className="h-2 w-full accent-brand"
-            />
-          </>
-        ) : null}
-        <div className="flex gap-2">
-          {phase === "running" ? (
-            <>
-              <button
-                type="button"
-                onClick={pause}
-                className={`${button} bg-white/10 text-zinc-100`}
-              >
-                <Pause size={16} aria-hidden="true" />
-                일시정지
-              </button>
-              <button
-                type="button"
-                data-testid="indoor-run-finish"
-                onClick={finish}
-                disabled={runSec < 1}
-                className={`${button} bg-brand text-zinc-950`}
-              >
-                여기까지 기록
-              </button>
-            </>
-          ) : phase === "done" ? (
+                <span className="pt-1.5">{tip.text}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-zinc-400">
+            카메라 기록은 추정값이에요. 인식이 어려우면 &lsquo;수동 입력&rsquo;으로 기록하세요.
+          </p>
+        </div>
+      ) : null}
+
+      {phase === "error" ? (
+        <p
+          role="status"
+          data-testid="indoor-run-error"
+          className="rounded-2xl bg-amber-500/10 p-4 text-sm leading-6 text-amber-100 ring-1 ring-amber-400/30"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {phase === "done" ? (
+        <div className="flex flex-col items-center gap-2 rounded-3xl bg-white/[0.06] px-4 py-8 text-center ring-1 ring-white/10">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-zinc-950">
+            <Check aria-hidden="true" size={28} />
+          </span>
+          <p data-testid="indoor-run-result" className="mt-2 text-2xl font-bold">
+            {recordedLabel(runSec)} 운동했어요
+          </p>
+          <p className="text-sm text-zinc-300">
+            {manual
+              ? `수동 · ${manual.speedKmh}km/h · 경사 ${manual.incline}%`
+              : "카메라로 인식한 운동 시간"}
+          </p>
+          <p className="text-xs text-zinc-400">
+            아래 버튼을 누르면 기록돼요.
+          </p>
+        </div>
+      ) : null}
+
+        {phase === "running" ? (
+          <div className="flex gap-2">
             <button
               type="button"
-              data-testid="indoor-run-next"
-              onClick={record}
-              disabled={disabled}
+              onClick={pause}
+              className={`${button} bg-white/10 text-zinc-100`}
+            >
+              <Pause size={16} aria-hidden="true" />
+              일시정지
+            </button>
+            <button
+              type="button"
+              data-testid="indoor-run-finish"
+              onClick={finish}
+              disabled={runSec < 1}
               className={`${button} bg-brand text-zinc-950`}
             >
-              {isLast ? "완료하고 종료" : "다음 운동으로"}
+              여기까지 기록
             </button>
-          ) : (
-            <>
+          </div>
+        ) : phase === "done" ? (
+          <button
+            type="button"
+            data-testid="indoor-run-next"
+            onClick={record}
+            disabled={disabled}
+            className={`${button} w-full bg-brand text-zinc-950`}
+          >
+            {isLast ? "완료하고 종료" : "다음 운동으로"}
+          </button>
+        ) : (
+          <>
+            {/* 🔴 시작 방법 두 가지를 나란히 같은 크기로(2026-12-22).
+                예전엔 수동 완료가 시작 버튼 밑에 깔려 있어 버튼으로 안 보였고 누르기도 불편했다. */}
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="기록 방법">
               <button
                 type="button"
                 data-testid="indoor-run-start"
                 onClick={() => void start()}
                 disabled={disabled || phase === "loading"}
-                className={`${button} bg-brand text-zinc-950`}
+                className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-brand px-3 py-3 text-zinc-950 transition active:brightness-95 disabled:opacity-40"
               >
-                <Play size={16} aria-hidden="true" />
-                {phase === "loading"
-                  ? "준비 중…"
-                  : phase === "paused"
-                  ? "이어서 시작"
-                  : phase === "error"
-                  ? "다시 시도"
-                  : "카메라로 시작"}
+                {phase === "loading" ? (
+                  <Camera size={22} aria-hidden="true" />
+                ) : (
+                  <Play size={22} aria-hidden="true" />
+                )}
+                <span className="text-base font-semibold">
+                  {phase === "loading"
+                    ? "준비 중…"
+                    : phase === "paused"
+                    ? "이어서 시작"
+                    : phase === "error"
+                    ? "다시 시도"
+                    : "카메라로 시작"}
+                </span>
+                <span className="text-xs opacity-75">자동 인식</span>
               </button>
-              {(phase === "paused" || phase === "error") && runSec >= 1 ? (
-                <button
-                  type="button"
-                  onClick={finish}
-                  className={`${button} bg-white/10 text-zinc-100`}
-                >
-                  여기까지 기록
-                </button>
-              ) : null}
-            </>
-          )}
-        </div>
-        {/* 🔴 수동 완료는 '버튼처럼' 보여야 한다(2026-12-22 사용자: "버튼인지 모르겠어").
-            예전 테두리만 있는 글자 줄은 안내 문구로 읽혔다 — 채운 바탕·아이콘·두 줄 라벨. */}
-        <button
-          type="button"
-          data-testid="indoor-run-direct"
-          onClick={openManual}
-          disabled={disabled}
-          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-white/[0.14] px-4 py-2.5 text-left text-zinc-50 ring-1 ring-white/25 transition active:bg-white/20 disabled:opacity-40"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-zinc-950">
-            <SlidersHorizontal size={18} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold">수동 완료</span>
-            <span className="block text-xs text-zinc-300">경사 · 속도 · 시간 입력</span>
-          </span>
-          <span aria-hidden="true" className="text-lg text-zinc-300">›</span>
-        </button>
-      </div>
+              <button
+                type="button"
+                data-testid="indoor-run-direct"
+                onClick={openManual}
+                disabled={disabled}
+                className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white/[0.14] px-3 py-3 text-zinc-50 ring-1 ring-white/25 transition active:bg-white/20 disabled:opacity-40"
+              >
+                <SlidersHorizontal size={22} aria-hidden="true" />
+                <span className="text-base font-semibold">수동 입력</span>
+                <span className="text-xs text-zinc-300">경사 · 속도 · 시간</span>
+              </button>
+            </div>
+            {(phase === "paused" || phase === "error") && runSec >= 1 ? (
+              <button
+                type="button"
+                onClick={finish}
+                className={`${button} w-full bg-white/10 text-zinc-100`}
+              >
+                여기까지 기록
+              </button>
+            ) : null}
+          </>
+        )}
     </div>
   );
 }

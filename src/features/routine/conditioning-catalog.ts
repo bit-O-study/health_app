@@ -63,7 +63,7 @@ const ITEMS: Record<string, ConditioningItem> = {
   // ── 유산소 / 컨디셔닝 (속도·경사 입력 지원)
   running: {
     id: "running",
-    name: "런닝",
+    name: "런닝머신",
     kinds: ["warmup", "cooldown"],
     params: ["duration", "speed", "incline"],
     defaultMin: 5,

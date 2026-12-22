@@ -201,9 +201,9 @@ export function gaitSnapshot(s: GaitState, now: number) {
 
 export function gaitHint(quality: GaitQuality): string {
   return quality === "no-body"
-    ? "어깨부터 발끝까지 보이게 서 주세요"
+    ? "카메라에 몸이 잘 보이도록 휴대폰을 세워 주세요"
     : quality === "out-of-frame"
-    ? "발끝까지 화면에 들어오도록 뒤로 이동해 주세요"
+    ? "몸이 화면 안에 들어오도록 휴대폰 위치를 맞춰 주세요"
     : quality === "uncertain"
     ? "몸이 잘 보이지 않아요 · 밝기와 카메라 위치를 확인해 주세요"
     : "몸 인식됨 · 제자리에서 걷거나 뛰어 주세요";

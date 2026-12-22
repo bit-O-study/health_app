@@ -98,7 +98,7 @@ describe("화면 연결", () => {
     expect(actions).toContain("indoorRunMode: \"indoor_run_mode\"");
     const settings = read("src/app/settings/personal/page.tsx");
     expect(settings).toContain("prefKey=\"indoorRunMode\"");
-    expect(settings).toContain("title=\"런닝은 실내 런닝 모드로\"");
+    expect(settings).toContain("title=\"런닝머신은 기록 화면으로\"");
     expect(read("src/features/profile/data-access.ts")).toContain("indoorRunMode: row.indoor_run_mode !== false");
     expect(read("src/app/routine/page.tsx")).toContain("indoorRun={profile?.indoorRunMode ?? true}");
     expect(read("src/features/routine/components/today-exercises.tsx")).toContain("indoorRun={indoorRun}");

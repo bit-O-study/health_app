@@ -2,7 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Check, Pause, PersonStanding, Play, SlidersHorizontal } from "lucide-react";
+import { Camera, Pause, PersonStanding, Play, SlidersHorizontal } from "lucide-react";
 import {
   clockLabel,
   runProgress,
@@ -12,12 +12,9 @@ import {
   feedGait,
   gaitHint,
   gaitSnapshot,
-  frameView,
   initialGait,
   observeGait,
-  type FrameView,
   type GaitPoint,
-  type GaitQuality,
 } from "./indoor-gait";
 import { IndoorRunManualForm } from "./indoor-run-manual-form";
 import {
@@ -44,6 +41,7 @@ type Landmarker = {
   close: () => void;
 };
 type WakeLock = { release: () => Promise<void> };
+const LOST_AFTER_MS = 1500;
 /** framing = 카메라·인식은 켜졌고 사용자가 위치를 맞추는 중(시간은 아직 안 쌓인다). */
 type Phase = "ready" | "loading" | "framing" | "running" | "paused" | "done" | "error";
 
@@ -124,10 +122,10 @@ export function IndoorRunPanel({
   const target = manual ? manual.minutes * 60 : targetSeconds(durationMin);
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
-  const [frameQuality, setFrameQuality] = useState<GaitQuality>("no-body");
-  const frameQualityRef = useRef<GaitQuality>("no-body");
-  const [view, setView] = useState<FrameView>("none");
-  const viewRef = useRef<FrameView>("none");
+  // 인식 실패 — 몸이 1.5초 넘게 안 잡힐 때만 작게 띄운다(잠깐 끊기는 건 깜빡이지 않게).
+  const [lost, setLost] = useState(false);
+  const lostRef = useRef(false);
+  const lostSince = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<Landmarker | null>(null);
   const wakeRef = useRef<WakeLock | null>(null);
@@ -211,14 +209,13 @@ export function IndoorRunPanel({
         const pose = lm.detectForVideo(v, ts).landmarks?.[0];
         const observation = observeGait(pose);
         drawPose(overlayRef.current, v, pose);
-        const seenView = frameView(pose);
-        if (seenView !== viewRef.current) {
-          viewRef.current = seenView;
-          setView(seenView);
-        }
-        if (observation.quality !== frameQualityRef.current) {
-          frameQualityRef.current = observation.quality;
-          setFrameQuality(observation.quality);
+        const ok = observation.quality === "ready";
+        if (ok) lostSince.current = null;
+        else if (lostSince.current == null) lostSince.current = ts;
+        const nowLost = !ok && ts - (lostSince.current ?? ts) >= LOST_AFTER_MS;
+        if (nowLost !== lostRef.current) {
+          lostRef.current = nowLost;
+          setLost(nowLost);
         }
         // 위치 맞추는 동안(framing)은 보여 주기만 하고 시간은 쌓지 않는다.
         if (phaseRef.current === "running")
@@ -370,8 +367,9 @@ export function IndoorRunPanel({
       lastDetect.current = 0;
       lastVideoTime.current = -1;
       setHint(gaitHint("no-body"));
-      frameQualityRef.current = "no-body";
-      setFrameQuality("no-body");
+      lostSince.current = null;
+      lostRef.current = false;
+      setLost(false);
       // ② 위치 맞추기 — 내 모습과 몸 선을 보여 주고, '이대로 시작'을 누르면 기록을 시작한다.
       changePhase("framing");
       rafRef.current = requestAnimationFrame(loop);
@@ -432,7 +430,6 @@ export function IndoorRunPanel({
   const pill =
     "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-5 text-sm font-semibold transition disabled:opacity-40";
   const showCamera = !manual && (phase === "running" || phase === "loading" || phase === "framing");
-  const bodyOk = frameQuality === "ready";
   const progress = runProgress(runSec, target);
   // 🔴 런닝머신(2026-12-22) — 운동 모드 구조를 그대로 쓴다.
   //    영상 자리 = 운동 영상(카메라를 켜면 내 모습 + 인식된 몸 선), 이름·속도·경사 줄은 운동 모드 것,
@@ -590,22 +587,17 @@ export function IndoorRunPanel({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)]"
           />
-          {phase === "loading" ? null : (
+          {/* 잘 잡히면 아무것도 띄우지 않고, 안 잡힐 때만 작게 '인식 실패'. */}
+          {lost && phase !== "loading" ? (
             <p
-              data-testid="indoor-run-frame"
-              data-ok={bodyOk ? "1" : "0"}
-              className={`absolute left-3 right-3 top-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${
-                bodyOk ? "bg-brand text-zinc-950" : "bg-amber-400 text-zinc-950"
-              }`}
+              role="status"
+              data-testid="indoor-run-lost"
+              className="absolute left-1/2 top-3 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold text-amber-300 ring-1 ring-amber-300/40"
             >
-              {bodyOk ? <Check size={16} aria-hidden="true" /> : <PersonStanding size={16} aria-hidden="true" />}
-              {bodyOk
-                ? "몸이 잘 보여요"
-                : view === "upper"
-                ? "상체만 보여요 · 지금은 다리까지 보여야 시간이 쌓여요"
-                : gaitHint(frameQuality)}
+              <PersonStanding size={14} aria-hidden="true" />
+              인식 실패
             </p>
-          )}
+          ) : null}
           {/* 위치를 맞추는 동안엔 화면을 보면서 바로 누를 수 있게 카메라 위에도 둔다. */}
           {phase === "framing" ? (
             <button

@@ -52,8 +52,10 @@ describe("런닝머신 화면", () => {
 });
 
 describe("런닝머신 — 기존 운동 모드 구조 그대로", () => {
-  it("카메라 전엔 원래 운동 영상(ItemVisual)을 영상 자리에, 켜면 그 자리에 내 모습", () => {
-    expect(gw).toMatch(/idle=\{\s*<>\s*<NextVideoPreload[^]*?<ItemVisual item=\{item\} hideCaption=\{showIntro\} nextSrc=\{preparedSrc\} \/>/);
+  it("런닝머신 차례엔 운동 영상을 띄우지 않고, 카메라를 켜면 영상 자리에 내 모습", () => {
+    expect(gw).toContain("idle={<NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />}");
+    const panelProps = gw.slice(gw.indexOf("<IndoorRunPanel"), gw.indexOf("/>", gw.indexOf("idle={")) + 2);
+    expect(panelProps).not.toContain("<ItemVisual");
     expect(panel).toContain("{showCamera ? null : idle}");
   });
 
@@ -88,11 +90,15 @@ describe("런닝머신 카메라 — 순서대로 (카메라 켜기 → 위치 �
     expect(panel).toContain("onClick={confirmStart}");
   });
 
-  it("내 모습 위에 인식된 몸 선을 그리고, 상태를 위에 띄운다", () => {
+  it("내 모습 위에 인식된 몸 선, 안 잡힐 때만 작게 '인식 실패' (2026-12-22 사용자)", () => {
     expect(panel).toContain("drawPose(overlayRef.current, v, pose);");
     expect(panel).toContain("<canvas\n            ref={overlayRef}");
-    expect(panel).toContain('"몸이 잘 보여요"');
-    expect(panel).toContain('"상체만 보여요 · 지금은 다리까지 보여야 시간이 쌓여요"');
+    expect(panel).not.toContain("몸이 잘 보여요");
+    expect(panel).not.toContain("상체만 보여요");
+    expect(panel).toContain('data-testid="indoor-run-lost"');
+    expect(panel).toMatch(/\{lost && phase !== "loading" \? \(/);
+    expect(panel).toContain("const LOST_AFTER_MS = 1500;");
+    expect(panel).toContain("const nowLost = !ok && ts - (lostSince.current ?? ts) >= LOST_AFTER_MS;");
   });
 
   it("위치 맞추는 중에 화면을 떠나면 일시정지(카메라를 놓는다)", () => {

@@ -1776,12 +1776,8 @@ export function GuidedOverlay({
                 disabled={working}
                 cardSlot={indoorSlot}
                 handleRef={indoorRef}
-                idle={
-                  <>
-                    <NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />
-                    <ItemVisual item={item} hideCaption={showIntro} nextSrc={preparedSrc} />
-                  </>
-                }
+                // 런닝머신 차례엔 운동 영상을 띄우지 않는다(2026-12-22 사용자) — 다음 운동 영상만 미리 받아 둔다.
+                idle={<NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />}
               />
             ) : (
             <>

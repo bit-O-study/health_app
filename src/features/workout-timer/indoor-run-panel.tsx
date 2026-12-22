@@ -2,7 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Pause, PersonStanding, Play, SlidersHorizontal } from "lucide-react";
+import { Camera, Pause, PersonStanding, Play, SlidersHorizontal, Smartphone } from "lucide-react";
 import {
   clockLabel,
   runProgress,
@@ -494,14 +494,14 @@ export function IndoorRunPanel({
             ? `목표 ${clockLabel(target)} · 쉴 때는 중지를 눌러 주세요`
             : `${hint} · 걷거나 뛰는 동안만 쌓여요`
           : phase === "framing"
-          ? "위 화면에 초록 선이 몸에 맞게 그려지면 '이대로 시작'을 눌러요"
+          ? "위 화면 속 상체에 초록 선이 그려지면 '이대로 시작'을 눌러요"
           : phase === "loading"
           ? "카메라·움직임 인식 준비 중…"
           : phase === "paused"
           ? "중지됨 · 누적 기록은 유지돼요"
           : phase === "done"
           ? `목표 ${clockLabel(target)} 달성 · 아래를 밀어 완료해요`
-          : `목표 ${clockLabel(target)} · 휴대폰을 세우고 카메라를 켜면 내 모습이 위에 보여요`}
+          : `목표 ${clockLabel(target)} · 카메라를 켜면 위에 내 모습이 보여요`}
       </p>
       {phase === "error" ? (
         <p
@@ -569,6 +569,24 @@ export function IndoorRunPanel({
       {/* 영상 자리 — 카메라를 켜기 전엔 원래 운동 영상, 켜면 내 모습. video 는 늘 붙어 있어야 ref 로 스트림을 건다. */}
       <div data-testid="indoor-run-panel" data-phase={phase} className="w-full">
         {showCamera ? null : idle}
+        {/* 영상 자리 안내(2026-12-22 사용자) — 운동 영상 대신, 어떻게 세워 두면 되는지와 무엇으로 기록되는지. */}
+        {showCamera || manual ? null : (
+          <div
+            data-testid="indoor-run-guide"
+            className="mx-auto flex w-full max-w-md flex-col items-center gap-3 bg-white/[0.04] px-6 py-8 text-center"
+          >
+            <span className="flex items-center gap-1 text-brand" aria-hidden="true">
+              <Smartphone size={26} />
+              <PersonStanding size={30} />
+            </span>
+            <p className="text-lg font-semibold text-zinc-50">상체가 잘 보이게 휴대폰을 세워 주세요</p>
+            <p className="text-sm leading-6 text-zinc-300">
+              걷거나 뛸 때 상체가 흔들리는 것으로 시간이 기록돼요.
+              <br />
+              다리는 안 보여도 괜찮아요.
+            </p>
+          </div>
+        )}
         <div
           data-testid="indoor-run-camera"
           className={`relative mx-auto aspect-[4/5] max-h-[42vh] w-full max-w-md overflow-hidden bg-black ${

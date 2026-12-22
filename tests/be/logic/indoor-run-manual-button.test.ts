@@ -26,8 +26,8 @@ describe("런닝머신 화면", () => {
   it("발끝까지 요구하지 않고 '잘 보이게 세워 달라'는 안내", () => {
     expect(panel).not.toContain("발끝");
     expect(gait).not.toMatch(/"[^"]*발끝[^"]*"/);
-    expect(gait).toContain('"카메라에 몸이 잘 보이도록 휴대폰을 세워 주세요"');
-    expect(panel).toContain("휴대폰을 세우고 카메라를 켜면 내 모습이 위에 보여요");
+    expect(gait).toContain('"카메라에 상체가 잘 보이도록 휴대폰을 세워 주세요"');
+    expect(panel).toContain("카메라를 켜면 위에 내 모습이 보여요");
   });
 
   it("걸음 수·걸음/분을 보이지 않는다", () => {
@@ -103,6 +103,20 @@ describe("런닝머신 카메라 — 순서대로 (카메라 켜기 → 위치 �
 
   it("위치 맞추는 중에 화면을 떠나면 일시정지(카메라를 놓는다)", () => {
     expect(panel).toMatch(/phaseRef\.current === "loading" \|\|\s*phaseRef\.current === "framing"\)\s*\)\s*pause\(\);/);
+  });
+});
+
+describe("영상 자리 안내 — 상체가 잘 보이게, 상체 흔들림으로 기록 (2026-12-22 사용자)", () => {
+  it("카메라를 켜기 전 영상 자리에 세팅 안내와 기록 방식", () => {
+    expect(panel).toContain('data-testid="indoor-run-guide"');
+    expect(panel).toContain("상체가 잘 보이게 휴대폰을 세워 주세요");
+    expect(panel).toContain("걷거나 뛸 때 상체가 흔들리는 것으로 시간이 기록돼요.");
+    expect(panel).toContain("{showCamera || manual ? null : (");
+  });
+
+  it("안내대로 다리가 가려져도 어깨 흔들림으로 판정한다", () => {
+    expect(gait).toContain('return observeUpper(pose) ?? legs;');
+    expect(gait).toContain('if (mode === "upper" && side === -1) return { ...next, side };');
   });
 });
 

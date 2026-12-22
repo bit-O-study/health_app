@@ -96,13 +96,19 @@ describe("실내 보행 — 전신 교대 움직임", () => {
     expect(resumed.seconds - before.seconds).toBeLessThan(10);
     expect(gaitSnapshot(s, 60_000).active).toBe(false);
   });
-  it("발목이 가려짐·프레임 밖·몸 미검출을 구분하고 공백을 누적하지 않음", () => {
+  it("발목이 가려지면 상체 모드, 어깨가 프레임 밖·몸 미검출을 구분하고 공백을 누적하지 않음", () => {
     const pose = poseAt(0, 100);
     pose[27].visibility = 0.2;
-    expect(observeGait(pose).quality).toBe("uncertain");
+    expect(observeGait(pose)).toMatchObject({ quality: "ready", mode: "upper" });
     pose[27].y = 1.1;
+    expect(observeGait(pose)).toMatchObject({ quality: "ready", mode: "upper" });
+    pose[11].y = -0.1;
     expect(observeGait(pose).quality).toBe("out-of-frame");
+    const hidden = poseAt(0, 100);
+    hidden[11].visibility = 0.2;
+    expect(observeGait(hidden).quality).toBe("uncertain");
     expect(observeGait(undefined).quality).toBe("no-body");
+    expect(observeGait(poseAt(0, 100)).mode).toBe("legs");
     let s = trace(100, 50);
     const before = gaitSnapshot(s, 30_000);
     s = feedGait(s, 30_000, observeGait(undefined));
@@ -120,5 +126,83 @@ describe("실내 보행 — 전신 교대 움직임", () => {
     for (let t = 0; t < 30_000; t += 50)
       s = feedGait(s, t, { quality: "ready", signal: 0.03 * Math.sin(t / 70) });
     expect(s.steps).toBe(0);
+  });
+});
+
+/** 런닝머신 계기판에 다리가 가려진 상체 — 걸음마다 어깨가 한 번 오르내린다(진폭 cm, 어깨 너비 약 38cm 기준). */
+function upperAt(t: number, spm: number, kind = "walk", scale = 1): GaitPoint[] {
+  const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.1 }));
+  const width = 0.24 * scale;
+  const ampCm = kind === "run" ? 4 : kind === "walk" ? 2 : 0;
+  const bob = (ampCm / 38) * width * Math.sin((2 * Math.PI * spm * t) / 60_000);
+  // 천천히 몸을 숙이거나 앞뒤로 움직이는 것(걸음 아님)
+  const drift = kind === "lean" ? 0.08 * width * Math.sin(t / 2500) : 0;
+  const jitter = kind === "still" ? 0.004 * Math.sin(t * 1.7) + 0.003 * Math.sin(t * 0.9) : 0;
+  points[11] = { x: 0.5 - width / 2, y: 0.4 + bob + drift + jitter, visibility: 0.99 };
+  points[12] = { x: 0.5 + width / 2, y: 0.4 + bob + drift - jitter, visibility: 0.99 };
+  points[0] = { x: 0.5, y: 0.25 + bob, visibility: 0.99 };
+  return points;
+}
+function upperTrace(spm: number, frameMs: number, kind = "walk", scale = 1, seconds = 30) {
+  let s = initialGait();
+  for (let t = 0; t < seconds * 1000; t += frameMs)
+    s = feedGait(s, t, observeGait(upperAt(t, spm, kind, scale)));
+  return s;
+}
+
+describe("실내 보행 — 상체 흔들림 (런닝머신, 다리가 가려질 때)", () => {
+  for (const [spm, kind] of [[70, "walk"], [110, "walk"], [165, "run"], [185, "run"]] as const) {
+    for (const frameMs of [50, 100]) {
+      it(`${kind} ${spm}걸음/분, ${frameMs}ms: 시간이 쌓이고 걸음은 한 번씩만`, () => {
+        const result = gaitSnapshot(upperTrace(spm, frameMs, kind), 30_000);
+        expect(observeGait(upperAt(0, spm, kind)).mode).toBe("upper");
+        expect(result.seconds).toBeGreaterThan(26);
+        expect(result.seconds).toBeLessThanOrEqual(30);
+        expect(result.steps).toBeGreaterThanOrEqual(spm / 2 - 4);
+        expect(result.steps).toBeLessThanOrEqual(spm / 2 + 2);
+      });
+    }
+  }
+  it("멀리 서도 어깨 너비로 보정", () => {
+    const near = gaitSnapshot(upperTrace(110, 50), 30_000);
+    const far = gaitSnapshot(upperTrace(110, 50, "walk", 0.5), 30_000);
+    expect(Math.abs(far.steps - near.steps)).toBeLessThanOrEqual(1);
+  });
+  for (const kind of ["still", "lean"]) {
+    it(`${kind}: 가만히 서 있거나 천천히 숙이는 건 걸음 아님`, () => {
+      const result = gaitSnapshot(upperTrace(0, 50, kind), 30_000);
+      expect(result.steps).toBe(0);
+      expect(result.seconds).toBe(0);
+    });
+  }
+  it("걷다 멈추면 시간이 멈춘다", () => {
+    let s = upperTrace(110, 50);
+    const before = gaitSnapshot(s, 30_000);
+    for (let t = 30_000; t < 36_000; t += 50)
+      s = feedGait(s, t, observeGait(upperAt(t, 0, "still")));
+    const after = gaitSnapshot(s, 36_000);
+    expect(after.seconds).toBe(before.seconds);
+    expect(after.active).toBe(false);
+  });
+});
+
+describe("상체 모드 — 인식 좌표 떨림", () => {
+  function noisy(amp: number, spm: number, kind: string) {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    let s = initialGait();
+    for (let t = 0; t < 30_000; t += 50) {
+      const pose = upperAt(t, spm, kind);
+      pose[11] = { ...pose[11], y: pose[11].y + amp * rand() };
+      pose[12] = { ...pose[12], y: pose[12].y + amp * rand() };
+      s = feedGait(s, t, observeGait(pose));
+    }
+    return gaitSnapshot(s, 30_000);
+  }
+  it("가만히 서 있을 때 좌표가 떨려도(±0.006) 걸음 아님", () => {
+    expect(noisy(0.006, 0, "still").seconds).toBe(0);
+  });
+  it("걸을 때 좌표가 떨려도 시간은 대부분 쌓인다", () => {
+    expect(noisy(0.004, 110, "walk").seconds).toBeGreaterThan(22);
   });
 });

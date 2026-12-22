@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
+
+// 배포 서버(Windows)는 CRLF 로 체크아웃한다 — 줄바꿈을 맞춰 읽는다.
+const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 
 /**
  * 2026-12-22 사용자: "수동 완료 버튼인지 모르겠어", "걸음수는 필요없어",
@@ -7,12 +11,12 @@ import { describe, expect, it } from "vitest";
  * "전체적으로 다시 디자인", "운동 이름도 실내 런닝이 아니라 런닝머신으로",
  * "내가 어떻게 보여지는지는 보여줘야지", "순차적 사고로", "기존 운동모드 구조는 최대한 가져가야지".
  */
-const panel = readFileSync("src/features/workout-timer/indoor-run-panel.tsx", "utf8");
-const form = readFileSync("src/features/workout-timer/indoor-run-manual-form.tsx", "utf8");
-const gait = readFileSync("src/features/workout-timer/indoor-gait.ts", "utf8");
-const catalog = readFileSync("src/features/routine/conditioning-catalog.ts", "utf8");
+const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
+const form = read("src/features/workout-timer/indoor-run-manual-form.tsx");
+const gait = read("src/features/workout-timer/indoor-gait.ts");
+const catalog = read("src/features/routine/conditioning-catalog.ts");
 
-const gw = readFileSync("src/features/workout-timer/guided-workout.tsx", "utf8");
+const gw = read("src/features/workout-timer/guided-workout.tsx");
 
 describe("런닝머신 화면", () => {
   it("카메라 켜기와 수동 입력이 시간 카드 안에 나란히", () => {

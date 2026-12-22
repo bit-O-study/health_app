@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Pause, Play } from "lucide-react";
+import { Camera, Check, Pause, Play, SlidersHorizontal } from "lucide-react";
 import {
   clockLabel,
   recordedLabel,
@@ -62,7 +62,6 @@ export function IndoorRunPanel({
   const [error, setError] = useState<string | null>(null);
   const [runSec, setRunSec] = useState(0);
   const [steps, setSteps] = useState(0);
-  const [cadence, setCadence] = useState(0);
   const [moving, setMoving] = useState(false);
   const [hint, setHint] = useState(gaitHint("no-body"));
   const [manual, setManual] = useState<TreadmillSettings | null>(null);
@@ -130,7 +129,6 @@ export function IndoorRunPanel({
     setRunSec(s.seconds);
     setSteps(s.steps);
     setMoving(false);
-    setCadence(0);
   }
   function fail(message: string) {
     stopCamera();
@@ -198,7 +196,6 @@ export function IndoorRunPanel({
       setRunSec(s.seconds);
       setSteps(s.steps);
       setMoving(s.active);
-      setCadence(s.cadence);
       setHint(
         s.active
           ? s.movement === "walking"
@@ -400,7 +397,7 @@ export function IndoorRunPanel({
                 <p className="text-sm text-zinc-400">
                   {manual
                     ? `수동 · ${manual.speedKmh}km/h · 경사 ${manual.incline}%`
-                    : `카메라 추정 ${steps.toLocaleString("ko-KR")}걸음`}
+                    : "카메라로 인식한 운동 시간"}
                 </p>
                 <p className="text-xs text-zinc-400">
                   아래 완료 버튼을 누르면 기록돼요.
@@ -466,23 +463,6 @@ export function IndoorRunPanel({
                   / {clockLabel(target)}
                 </span>
               </div>
-              <div className="text-right">
-                <p
-                  data-testid="indoor-run-steps"
-                  className="font-semibold tabular-nums"
-                >
-                  {manual ? "–" : steps.toLocaleString("ko-KR")}
-                </p>
-                <p className="text-xs text-zinc-400">
-                  {manual ? "걸음 미측정" : "추정 걸음"}
-                </p>
-              </div>
-              {!manual ? (
-                <div className="text-right">
-                  <p className="font-semibold tabular-nums">{cadence || "–"}</p>
-                  <p className="text-xs text-zinc-400">걸음/분</p>
-                </div>
-              ) : null}
             </div>
             <progress
               aria-label="운동 목표 진행률"
@@ -553,14 +533,23 @@ export function IndoorRunPanel({
             </>
           )}
         </div>
+        {/* 🔴 수동 완료는 '버튼처럼' 보여야 한다(2026-12-22 사용자: "버튼인지 모르겠어").
+            예전 테두리만 있는 글자 줄은 안내 문구로 읽혔다 — 채운 바탕·아이콘·두 줄 라벨. */}
         <button
           type="button"
           data-testid="indoor-run-direct"
           onClick={openManual}
           disabled={disabled}
-          className="min-h-12 w-full rounded-full border border-white/20 px-4 text-sm font-semibold text-zinc-200 disabled:opacity-40"
+          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-white/[0.14] px-4 py-2.5 text-left text-zinc-50 ring-1 ring-white/25 transition active:bg-white/20 disabled:opacity-40"
         >
-          높이 · 속도 · 시간으로 수동 완료
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-zinc-950">
+            <SlidersHorizontal size={18} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold">수동 완료</span>
+            <span className="block text-xs text-zinc-300">경사 · 속도 · 시간 입력</span>
+          </span>
+          <span aria-hidden="true" className="text-lg text-zinc-300">›</span>
         </button>
       </div>
     </div>

@@ -94,8 +94,7 @@ export function IndoorRunManualForm({
       </div>
       {!invalid ? (
         <p data-testid="indoor-run-manual-distance" className="text-sm">
-          계산 거리 {((values.speedKmh * values.minutes) / 60).toFixed(2)}km ·
-          걸음 수는 기록하지 않아요
+          계산 거리 {((values.speedKmh * values.minutes) / 60).toFixed(2)}km
         </p>
       ) : null}
       {error ? (

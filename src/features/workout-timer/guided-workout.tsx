@@ -99,7 +99,7 @@ import {
   formatHold,
 } from "@/features/routine/timed-exercises";
 import { SlideToConfirm } from "@/features/workout-timer/slide-to-confirm";
-import { IndoorRunPanel, type IndoorRunResult } from "@/features/workout-timer/indoor-run-panel";
+import { IndoorRunPanel, type IndoorRunHandle, type IndoorRunResult } from "@/features/workout-timer/indoor-run-panel";
 import { isIndoorRunItem, MIN_RUN_RECORD_SEC, recordedMinutes } from "@/features/workout-timer/indoor-run-progress";
 import { saveFinishedRun } from "@/features/running/run-save";
 import { MediaEmbed } from "@/features/exercises/components/media-embed";
@@ -750,6 +750,9 @@ export function GuidedOverlay({
   const isLast = rowIds.filter((id) => !processed.has(id)).length === 1;
   // 런닝 차례 + 개인설정 켬 → 운동 영상 대신 실내 런닝 모드(카메라)가 그 자리를 맡는다(2026-12-17).
   const indoorRunActive = indoorRun && !!item && item.kind !== "main" && isIndoorRunItem(item);
+  // 런닝머신 — 카메라는 영상 자리, 시간 카드는 이름·속도·경사 줄 아래 자리, 완료는 아래 '밀어서 완료'.
+  const indoorRef = useRef<IndoorRunHandle>(null);
+  const [indoorSlot, setIndoorSlot] = useState<HTMLDivElement | null>(null);
   // 다음 차례 영상은 미리 받아 둔다.
   const isDark = useIsDark();
   const upcomingIndex = adjacentActiveIndex(rowIds, processed, index, 1);
@@ -1771,7 +1774,14 @@ export function GuidedOverlay({
                 initialSpeed={item.speed}
                 initialIncline={item.incline}
                 disabled={working}
-                isLast={isLast}
+                cardSlot={indoorSlot}
+                handleRef={indoorRef}
+                idle={
+                  <>
+                    <NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />
+                    <ItemVisual item={item} hideCaption={showIntro} nextSrc={preparedSrc} />
+                  </>
+                }
               />
             ) : (
             <>
@@ -1886,6 +1896,9 @@ export function GuidedOverlay({
                 })}
               </ol>
             ) : null}
+
+            {/* 런닝머신 시간 카드 자리 — 플랭크 타이머와 같은 곳(패널이 여기에 그린다). */}
+            {indoorRunActive ? <div ref={setIndoorSlot} data-testid="indoor-run-slot" className="w-full" /> : null}
 
             {/* 시간(초) 기반 운동(플랭크 등) — 카운트업. 진입 시 자동시작하지 않고 '시작'을
                 눌러야 흐른다(요청 #29). 세트마다 0부터. 목표 시간을 넘기면 브랜드색. */}
@@ -2263,10 +2276,10 @@ export function GuidedOverlay({
             </SlideToConfirm>
             )}
           </div>
-        ) : indoorRunActive ? null : (
-          // 실내 런닝 모드면 완료는 패널의 결과 카드('다음 운동으로')가 맡는다 — 밀어서 완료는 영상 모드에서만.
+        ) : (
+          // 런닝머신도 같은 '밀어서 완료' — 그때까지 쌓인 시간(또는 수동 타이머)으로 기록한다.
           <SlideToConfirm
-            onClick={complete}
+            onClick={indoorRunActive ? () => indoorRef.current?.complete() : complete}
             disabled={working}
             className="inline-flex h-14 w-full items-center bg-white/10 text-zinc-50"
           >

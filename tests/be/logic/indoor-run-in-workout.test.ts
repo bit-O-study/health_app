@@ -74,12 +74,12 @@ describe("운동 모드 속 실내 런닝 — 뛰는 동안만 시간이 찬다"
 });
 
 describe("화면 연결", () => {
-  it("설정이 켜져 있으면 런닝 차례에 운동 영상 대신 실내 런닝 모드, 밀어서 완료는 숨긴다", () => {
+  it("설정이 켜져 있으면 런닝 차례 영상 자리에 런닝머신 패널(카메라 전엔 원래 영상), 밀어서 완료로 기록", () => {
     const gw = read("src/features/workout-timer/guided-workout.tsx");
     expect(gw).toContain("const indoorRunActive = indoorRun && !!item && item.kind !== \"main\" && isIndoorRunItem(item);");
     // 영상(ItemVisual) 자리를 패널이 대신한다.
-    expect(gw).toMatch(/\{indoorRunActive \? \(\n\s+<IndoorRunPanel[\s\S]{0,400}\) : \(\n\s+<>\n\s+<NextVideoPreload/);
-    expect(gw).toContain(") : indoorRunActive ? null : (");
+    expect(gw).toMatch(/\{indoorRunActive \? \(\n\s+<IndoorRunPanel[\s\S]{0,700}\) : \(\n\s+<>\n\s+<NextVideoPreload/);
+    expect(gw).toContain("onClick={indoorRunActive ? () => indoorRef.current?.complete() : complete}");
     expect(gw).toContain("onRecord={completeIndoorRun}");
     expect(gw).toContain("initialSpeed={item.speed}");
     expect(gw).toContain("initialIncline={item.incline}");
@@ -108,9 +108,9 @@ describe("화면 연결", () => {
     expect(schema).toContain("add column if not exists step_count integer");
   });
 
-  it("패널 — 결과 카드에서 '다음 운동으로', 화면이 꺼지면 일시정지, 뛰는 동안 화면 꺼짐 방지, 새 판정기", () => {
+  it("패널 — 목표 달성하면 밀어서 완료 안내, 화면이 꺼지면 일시정지, 뛰는 동안 화면 꺼짐 방지, 새 판정기", () => {
     const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
-    expect(panel).toContain("{isLast ? \"완료하고 종료\" : \"다음 운동으로\"}");
+    expect(panel).toContain("달성 · 아래를 밀어 완료해요");
     expect(panel).toMatch(/document.visibilityState === "hidden" &&\s*\(phaseRef.current === "running"/);
     expect(panel).toMatch(/wakeLock\s*\?\.request\("screen"\)/);
     expect(panel).toContain("feedGait(");

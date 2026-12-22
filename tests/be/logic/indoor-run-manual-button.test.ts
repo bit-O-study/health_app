@@ -25,7 +25,7 @@ describe("런닝머신 화면", () => {
     expect(panel).not.toContain("발끝");
     expect(gait).not.toMatch(/"[^"]*발끝[^"]*"/);
     expect(gait).toContain('"카메라에 몸이 잘 보이도록 휴대폰을 세워 주세요"');
-    expect(panel).toContain("카메라에 몸이 잘 보이도록 위치를 맞춰 주세요.");
+    expect(panel).toContain("화면 속 내 모습을 보며 몸이 잘 보이게 맞춰요.");
   });
 
   it("걸음 수·걸음/분을 보이지 않는다", () => {
@@ -46,5 +46,32 @@ describe("런닝머신 화면", () => {
     expect(panel).toContain('role="progressbar"');
     expect(panel).toContain('aria-label="운동 목표 진행률"');
     expect(panel).toContain("`목표 ${Math.max(1, Math.round(target / 60))}분`");
+  });
+});
+
+describe("런닝머신 카메라 — 순서대로 (2026-12-22 '내가 어떻게 보이는지', '순차적으로')", () => {
+  it("① 준비 → ② 위치 맞추기 → ③ 기록 → ④ 완료, 단계 표시줄", () => {
+    expect(panel).toContain('type Phase = "ready" | "loading" | "framing" | "running" | "paused" | "done" | "error";');
+    expect(panel).toContain('["위치 맞추기", "기록", "완료"]');
+    expect(panel).toContain('aria-current={i === stepAt ? "step" : undefined}');
+  });
+
+  it("카메라를 켜면 바로 기록하지 않고 위치 맞추기 — '이대로 시작'을 눌러야 시간이 쌓인다", () => {
+    expect(panel).toContain('changePhase("framing");');
+    expect(panel).not.toMatch(/setHint\(gaitHint\("no-body"\)\);\s*beginTicker\(target\);/);
+    expect(panel).toContain('if (phaseRef.current === "running")\n          gait.current = feedGait(gait.current, ts, observation);');
+    expect(panel).toContain('data-testid="indoor-run-begin"');
+    expect(panel).toContain("onClick={confirmStart}");
+  });
+
+  it("내 모습 위에 인식된 몸 선을 그리고, 상태를 위에 띄운다", () => {
+    expect(panel).toContain("drawPose(overlayRef.current, v, pose);");
+    expect(panel).toContain("<canvas\n          ref={overlayRef}");
+    expect(panel).toContain('"몸이 잘 보여요"');
+    expect(panel).toContain('"상체만 보여요 · 지금은 다리까지 보여야 시간이 쌓여요"');
+  });
+
+  it("위치 맞추는 중에 화면을 떠나면 일시정지(카메라를 놓는다)", () => {
+    expect(panel).toMatch(/phaseRef\.current === "loading" \|\|\s*phaseRef\.current === "framing"\)\s*\)\s*pause\(\);/);
   });
 });

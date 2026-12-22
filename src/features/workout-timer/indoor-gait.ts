@@ -208,3 +208,27 @@ export function gaitHint(quality: GaitQuality): string {
     ? "몸이 잘 보이지 않아요 · 밝기와 카메라 위치를 확인해 주세요"
     : "몸 인식됨 · 제자리에서 걷거나 뛰어 주세요";
 }
+
+/**
+ * 카메라에 몸이 어디까지 보이는지(2026-12-22) — 위치 맞추기 화면 안내용.
+ * 런닝머신 앞에 휴대폰을 두면 계기판 때문에 상체만 보이는 일이 많다. 지금 판정은 다리가 보여야
+ * 시간이 쌓이므로, 그때는 '상체만 보여요'라고 분명히 알려 준다.
+ */
+export type FrameView = "full" | "upper" | "none";
+export function frameView(pose: GaitPoint[] | undefined): FrameView {
+  const seen = (i: number) => {
+    const p = pose?.[i];
+    return (
+      !!p &&
+      Number.isFinite(p.x) &&
+      Number.isFinite(p.y) &&
+      p.x >= 0.02 &&
+      p.x <= 0.98 &&
+      p.y >= 0.02 &&
+      p.y <= 0.98 &&
+      (p.visibility ?? 0) >= 0.6
+    );
+  };
+  if (!seen(11) || !seen(12)) return "none";
+  return [23, 24, 25, 26, 27, 28].every(seen) ? "full" : "upper";
+}

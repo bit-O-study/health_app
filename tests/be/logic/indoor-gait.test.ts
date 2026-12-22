@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   feedGait,
+  frameView,
   gaitSnapshot,
   initialGait,
   observeGait,
@@ -121,4 +122,17 @@ describe("실내 보행 — 전신 교대 움직임", () => {
       s = feedGait(s, t, { quality: "ready", signal: 0.03 * Math.sin(t / 70) });
     expect(s.steps).toBe(0);
   });
+});
+
+describe("frameView — 위치 맞추기 안내", () => {
+  const body = (legs: number) => {
+    const p = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.1 }));
+    p[11] = { x: 0.4, y: 0.3, visibility: 0.99 };
+    p[12] = { x: 0.6, y: 0.3, visibility: 0.99 };
+    for (const i of [23, 24, 25, 26, 27, 28]) p[i] = { x: i % 2 ? 0.45 : 0.55, y: 0.6 + (i - 23) * 0.05, visibility: legs };
+    return p;
+  };
+  it("어깨와 골반·무릎·발목이 다 보이면 full", () => expect(frameView(body(0.99))).toBe("full"));
+  it("어깨만 보이고 다리가 가려지면 upper (런닝머신 계기판)", () => expect(frameView(body(0.1))).toBe("upper"));
+  it("어깨가 안 보이면 none", () => expect(frameView(undefined)).toBe("none"));
 });

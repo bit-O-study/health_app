@@ -1,5 +1,14 @@
 package app.helssu.twa;
 
+import android.app.KeyguardManager;
+import android.app.NotificationManager;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.os.PowerManager;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.view.View;
 import android.graphics.Bitmap;
 import android.Manifest;
 import android.app.DownloadManager;
@@ -46,6 +55,45 @@ import org.json.JSONObject;
  */
 public class MainActivity extends BridgeActivity {
 
+    private static final String SITE = "https://health-app-five-iota.vercel.app/";
+    private static final int REQ_WORKOUT_NOTIFICATIONS = 9104;
+    private WebView web;
+    private boolean pageReady;
+    private boolean resumed;
+    private WorkoutScreen screen = WorkoutScreen.WEB;
+    private final BroadcastReceiver display = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            updateScreen();
+            if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && controls != null) {
+                controls.resume();
+            }
+        }
+    };
+
+    private final Runnable monitor = new Runnable() {
+        @Override public void run() {
+            if (!resumed || screen != WorkoutScreen.WEB) return;
+            if (pageReady && controls != null && !controls.connected()) {
+                web.evaluateJavascript("!!document.querySelector('[data-testid=guided-scroll] [data-testid=current-set]')"
+                        + " && !document.querySelector('dialog[open],[role=alertdialog],[aria-modal=true]')", active -> {
+                    if ("true".equals(active)) connectWorkout();
+                });
+            }
+            web.postDelayed(this, 1000);
+        }
+    };
+    private WorkoutService.Controls controls;
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            controls = (WorkoutService.Controls) binder;
+        }
+
+        @Override public void onServiceDisconnected(ComponentName name) {
+            controls = null;
+            updateScreen();
+        }
+    };
+
     private static final int REQ_CAMERA = 9101;
     private static final int REQ_LOCATION = 9102;
     private static final int REQ_DOWNLOAD_STORAGE = 9103;
@@ -87,6 +135,12 @@ public class MainActivity extends BridgeActivity {
 
         WebView webView = this.getBridge().getWebView();
 
+        web = webView;
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(display, filter);
+        bindService(new Intent(this, WorkoutService.class), connection, BIND_AUTO_CREATE);
         loadOAuthCallback(getIntent(), webView);
 
         // 웹에서 OS 설정 화면을 열 수 있는 JS 브릿지(window.HelssuNative).
@@ -103,7 +157,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void handleOnBackPressed() {
                 WebView wv = getBridge() != null ? getBridge().getWebView() : null;
-                if (wv != null && wv.canGoBack()) {
+                if (wv != null && screen.useWebBack(wv.canGoBack())) {
                     wv.goBack();
                     return;
                 }
@@ -176,6 +230,8 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
+                pageReady = false;
+                if (controls != null) controls.detach(web);
                 errorThisLoad = false;
             }
 
@@ -184,6 +240,7 @@ public class MainActivity extends BridgeActivity {
                 super.onPageFinished(view, url);
                 // 정상 로드일 때만 실패 상태·재시도 카운터 리셋 — 오류 화면의 '완료'는 성공이 아니다.
                 if (errorThisLoad) return;
+                pageReady = url != null && url.startsWith(SITE);
                 loadFailed = false;
                 reloadAttempts = 0;
             }
@@ -212,6 +269,9 @@ public class MainActivity extends BridgeActivity {
                 reloadAttempts = 0;
                 retryHandler.removeCallbacksAndMessages(null);
 
+                pageReady = false;
+                web.removeCallbacks(monitor);
+                if (controls != null) controls.detach(view);
                 ViewParent parent = view.getParent();
                 if (parent instanceof ViewGroup) {
                     ((ViewGroup) parent).removeView(view);
@@ -322,6 +382,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        resumed = true;
+        updateScreen();
+        if (controls != null) controls.resume();
+        monitorWhenUnlocked();
+
         // 다른 앱 갔다 복귀했는데 직전 로드가 실패 상태였다면 자동으로 다시 로드한다.
         if (loadFailed) {
             reloadAttempts = 0;
@@ -331,6 +396,49 @@ public class MainActivity extends BridgeActivity {
     }
 
     /** 권한을 받고 나서 이어서 받아야 할 다운로드. */
+    @Override public void onPause() {
+        resumed = false;
+        web.removeCallbacks(monitor);
+        updateScreen();
+        super.onPause();
+    }
+
+    private void monitorWhenUnlocked() {
+        if (resumed && screen == WorkoutScreen.WEB) {
+            web.removeCallbacks(monitor);
+            web.post(monitor);
+        }
+    }
+
+    private void updateScreen() {
+        boolean interactive = getSystemService(PowerManager.class).isInteractive();
+        boolean locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
+        WorkoutScreen next = WorkoutScreen.select(interactive, locked);
+        if (next == screen) return;
+        screen = next;
+        web.removeCallbacks(monitor);
+        web.setVisibility(next == WorkoutScreen.WEB ? View.VISIBLE : View.INVISIBLE);
+        monitorWhenUnlocked();
+    }
+
+    private void connectWorkout() {
+        if (!pageReady || !resumed || screen != WorkoutScreen.WEB || controls == null || controls.connected()) return;
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_WORKOUT_NOTIFICATIONS);
+            return;
+        }
+        getSystemService(NotificationManager.class).createNotificationChannel(WorkoutService.channel());
+        controls.connect(web, () -> {
+            if (!resumed || !pageReady || isFinishing() || isDestroyed() || screen != WorkoutScreen.WEB) {
+                controls.detach(web);
+                return;
+            }
+            startForegroundService(new Intent(this, WorkoutService.class));
+        });
+    }
+
     private static class PendingDownload {
         final String url;
         final String userAgent;
@@ -472,6 +580,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         retryHandler.removeCallbacksAndMessages(null);
+        unregisterReceiver(display);
+        if (controls != null) controls.detach(web);
+        unbindService(connection);
         super.onDestroy();
     }
 
@@ -482,6 +593,9 @@ public class MainActivity extends BridgeActivity {
         int[] grantResults
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_WORKOUT_NOTIFICATIONS && (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED)) {
+            Toast.makeText(this, "잠금화면 운동 카드를 사용하려면 앱 알림을 허용해 주세요.", Toast.LENGTH_LONG).show();
+        }
         boolean granted = grantResults.length > 0
             && grantResults[0] == PackageManager.PERMISSION_GRANTED;
 

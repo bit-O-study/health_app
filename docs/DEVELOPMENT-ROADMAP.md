@@ -853,6 +853,22 @@
 ### 1.1 [보류] Android 탭 이동 중 종료 및 복구 루프 해결
 
 - [진행중] 2026-10-22 Android 장시간 백그라운드 운동시간 유지 (사용자 요청)
+  - [진행중] 2026-12-15 Android 잠금화면 운동 알림 PoC
+    - [진행중] 2026-12-23 기존 Android 앱에 0.22 운동 기능 통합
+      - [완료] 운영 배포 조사. 1.0.7(8) 보관본 서명 SHA-256 5988474c…e85848a6, 현 PC 35bdbc40…12e4a152. 기존 키 미발견, GitHub Actions 비밀 이름 조회 403.
+      - [완료] 1.0.8(9) 후보 :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --offline 통과. aapt로 android/app/build/outputs/apk/debug/app-debug.apk 패키지 app.helssu.twa 및 버전 확인. 현 PC 디버그 서명, 미배포.
+      - [완료] 사용자 승인으로 [재설치용 1.0.8](https://github.com/bit-O-study/health_app/releases/tag/android-1.0.8) 정식 공개. android/app/build/outputs/apk/debug/helssu-1.0.8.apk와 공개 링크 재다운로드 SHA-256 581cdd6385c48d4538043b522b6d5378d9d2e40412f10a0e1a4732de780fc2f3 일치. 태그는 기준 커밋 3ab55cb, 로컬 통합 소스 미커밋.
+      - [완료] 사용자 직접 검증 확인. 기기 모델·logcat은 미수집.
+      - [완료] 본앱 소스·테스트 범위 확인. 배포 태그는 빌드 당시 기준 커밋 유지.
+      - [완료] 커밋 전 android-back-button.test.ts 기존 조건식 검사 1건 실패 후 잠금 분기를 반영해 3건 통과. corepack pnpm test:unit 3,780 통과·1 건너뜀. corepack pnpm exec tsc --noEmit 통과.
+      - [완료] 1.0.8(9) :app:testDebugUnitTest 32건·:app:assembleDebug·:app:lintDebug 및 guided.test.mjs Edge 14건 통과. 대상 ESLint 오류 0·guided.js 경고 1.
+      - [대기] corepack pnpm test:schema DB 설정 부재로 116건 건너뜀. corepack pnpm lint 오류 45건 중 본앱 테스트 5건은 ES 모듈 전환 후 대상 검사 통과, 별도 PoC·.playwright-mcp 40건은 범위 외.
+      - [대기] http://127.0.0.1:3187 mobile-chromium corepack pnpm test:e2e --max-failures=1 계정 생성 시 Supabase Invalid API key. account-navigation.spec.ts 1건 실패·1건 건너뜀·481건 미실행.
+      - [완료] 기존 Capacitor WebView와 서비스 연결 지점 확인. 전용 업데이트 제외
+      - [완료] 기존 MainActivity에 알림·위젯·휴식 조작 연결, 렌더러 종료 시 분리
+      - [완료] 2026-12-23 :app:testDebugUnitTest 32건(WorkoutTest 17·WorkoutCardTest 8·WorkoutScreenTest 2 포함), guided.test.cjs Edge 14건, corepack pnpm exec tsc --noEmit, :app:assembleDebug 통과. local.properties SDK 경로 이스케이프 후 :app:lintAnalyzeDebug --rerun :app:lintDebug 오류 0·경고 31.
+      - [완료] android/app/build/outputs/apk/debug/app-debug.apk 1.0.7(8) 10,039,441바이트. aapt로 app.helssu.twa 서비스·위젯 확인, guided.js 원본 일치. adb devices 연결 없음, 미배포.
+      - [대기] 실기기 잠금·복귀·세트 기록·진동 및 logcat 확인
   - [진행중] 2026-10-22 사용자 추가 요청 운영 배포: 전체 게이트 재확인 후 이 수정만 main 커밋·푸시, Vercel 성공 및 운영 응답 확인. 이전 보고의 DB 연결/Android 실기기 미검증 범위는 유지.
   - [완료] 배포 전 재검증: Node22 Vitest 전체 304파일 3,429개 통과·선택 검사 1개 제외(185.19초). 앱·테스트 전체 ESLint 오류 0·경고 35개, `node node_modules/typescript/bin/tsc --noEmit` 종료 코드 0. 로그 `.verify-shots/background-timer-deploy/{unit-direct.log,app-lint.json,types.log,gates.json}`.
   - [대기] 전체 게이트 잔여: 스키마 113개는 테스트 DB 자격정보 부재로 건너뜀. 저장소 전체 ESLint는 기존 영상 제작 의존성의 복제된 three.module.js 여러 개(500KB 초과)를 검사하며 장시간 소요되어 중단, 전체 통과 아님. 앱·테스트 전체 검사로 코드 오류 0 확인. 전체 E2E·Android 실기기 미검증은 이전 보고와 같음. 사용자 배포 추가 요청에 따라 위 한계를 기록하고 이번 타이머 수정만 배포 진행.

@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_panel" android:gravity="center"
+    android:paddingHorizontal="16dp" android:paddingVertical="10dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:drawableStart="@drawable/ic_barbell" android:drawablePadding="5dp"
+        android:text="@string/widget_brand" android:textStyle="bold" android:textColor="#FFFFFF"
+        android:gravity="center_vertical" android:textSize="15sp" />
+    <TextView android:id="@+id/idle" android:textSize="16sp" android:textColor="#E8EDF4"
+            android:layout_width="match_parent" android:layout_height="60dp" android:gravity="center"
+            android:maxLines="1" android:ellipsize="end" android:text="@string/widget_idle" />
+    <TextView android:id="@+id/open" android:textSize="16sp" android:textColor="#102322"
+            android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center"
+            android:maxLines="1" android:ellipsize="end" android:text="@string/widget_open" android:textStyle="bold" android:background="@drawable/widget_green" />
+</LinearLayout>

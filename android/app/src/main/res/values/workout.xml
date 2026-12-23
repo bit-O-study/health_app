@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_name">헬쑤 운동</string>
+    <string name="widget_description">운동 시간, 세트 완료 및 휴식 조절</string>
+    <string name="widget_brand">헬쑤</string>
+    <string name="widget_idle">진행 중인 운동이 없어요</string>
+    <string name="widget_open">헬쑤 열기</string>
+</resources>

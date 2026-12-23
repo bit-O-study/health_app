@@ -23,8 +23,10 @@ describe("안드로이드 뒤로가기", () => {
     expect(activity).toContain("import androidx.activity.OnBackPressedCallback;");
   });
 
-  it("이전 화면이 있으면 WebView 히스토리를 되돌린다", () => {
-    expect(activity).toMatch(/wv\.canGoBack\(\)\)\s*\{\s*wv\.goBack\(\);/);
+  it("잠금 해제 상태에서 이전 화면이 있으면 WebView 히스토리를 되돌린다", () => {
+    expect(activity).toMatch(
+      /screen\.useWebBack\(wv\.canGoBack\(\)\)\)\s*\{\s*wv\.goBack\(\);/,
+    );
   });
 
   it("첫 화면이면 콜백을 잠시 끄고 기본 동작(앱 닫기)으로 넘긴다 — 무한 루프 방지", () => {

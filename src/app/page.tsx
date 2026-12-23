@@ -35,7 +35,7 @@ export default async function HomePage() {
           헬쑤에서 내 분할 루틴에 맞는 오늘의 운동을 확인하세요.
           세트마다 무게와 횟수를 기록하고, 휴식 타이머로 다음 세트를 준비할 수 있어요.
         </p>
-        <Link href="/login?redirect=%2Fhome" className="mt-7 flex items-center justify-between rounded-2xl bg-emerald-700 px-5 py-4 font-bold text-white">
+        <Link href="/login?redirect=%2Fhome" className="mt-7 flex items-center justify-between rounded-2xl bg-brand px-5 py-4 font-bold text-white dark:text-zinc-950">
           내 루틴 시작하기 <ArrowRight size={20} aria-hidden />
         </Link>
         <section className="mt-12">

@@ -5,6 +5,14 @@
   - [완료] 비로그인 웹 소개·대표 주소 https://helthssu.co.kr 및 공개 사이트맵 적용. 앱·로그인 사용자는 기존 /home 유지
   - [완료] http://127.0.0.1:3187 mobile-chromium public-seo.spec.ts 3건 통과(비로그인 소개·앱 리다이렉트·robots 및 사이트맵), 대상 ESLint·tsc --noEmit 통과
   - [완료] Google 인증 태그 로컬 응답 확인. helthssu.co.kr head 안에 포함, www 미포함. 기존 전체 린트 오류·DB 설정 부재 및 E2E Invalid API key 제약을 알리고 SEO만 운영 반영 승인받음.
+  - [완료] 배포 51211332555의 브랜드 색 검사 실패 후 bg-brand 적용. ui-simplify.test.ts 53건·ESLint·tsc 통과
+  - [대기] 운영 배포 후 Search Console 인증·사이트맵 제출 및 색인 확인
+
+- [진행중] 헬쑤 웹 주소 Google 검색 노출
+  - [완료] 운영 / → /home → /login 확인. robots.txt·sitemap.xml 공개 확인
+  - [완료] 비로그인 웹 소개·대표 주소 https://helthssu.co.kr 및 공개 사이트맵 적용. 앱·로그인 사용자는 기존 /home 유지
+  - [완료] http://127.0.0.1:3187 mobile-chromium public-seo.spec.ts 3건 통과(비로그인 소개·앱 리다이렉트·robots 및 사이트맵), 대상 ESLint·tsc --noEmit 통과
+  - [완료] Google 인증 태그 로컬 응답 확인. helthssu.co.kr head 안에 포함, www 미포함. 기존 전체 린트 오류·DB 설정 부재 및 E2E Invalid API key 제약을 알리고 SEO만 운영 반영 승인받음.
   - [대기] 운영 배포 후 Search Console 인증·사이트맵 제출 및 색인 확인
 
 ## 2026-12-01 실내·야외 러닝 정확도와 화면 개선 (사용자 전체 요청 목록)

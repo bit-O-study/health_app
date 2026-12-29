@@ -96,7 +96,7 @@ export function UpcomingSevenDaysGrid({
   }
 
   function onPointerDown(index: number, e: React.PointerEvent<HTMLDivElement>) {
-    if (!editMode) return; // 편집모드에서만 드래그 가능
+    if (!editMode || pending || pointerIdRef.current !== null) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerIdRef.current = e.pointerId;

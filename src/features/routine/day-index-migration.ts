@@ -3,7 +3,6 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getUserRoutine } from "@/features/routine/data-access";
 import {
-  planDayIndexRemap,
   routineDaySlots,
   type DayBlockId,
   type DaySlot,
@@ -77,14 +76,11 @@ export async function syncRoutineExerciseDays(
     memo: row.memo,
   }));
   const nextSlots = routineDaySlots(splits, variantId, customWeek);
-  const initialUpdates = dayOrder
-    ? planDayIndexRemap(rawRows, dayOrder)
-    : [];
   const mutation = planRoutineExerciseDaySync({
     rows,
     previousSlots,
     nextSlots,
-    initialUpdates,
+    dayOrder,
   });
 
   return applyRoutineExerciseDaySync(

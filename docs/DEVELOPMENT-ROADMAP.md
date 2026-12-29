@@ -1,5 +1,12 @@
 # 헬쑤 개발 로드맵 — 업무 기준 문서
 
+- [진행중] 운동일 변경 시 일차별 팔 루틴 보존
+  - [완료] 설정 저장·드래그·기준 복귀의 같은 부위 반복 및 빈 칸 처리 조사
+  - [완료] 드래그·설정·기준 복귀 시 반복 부위의 일차 이동 및 빈 운동 칸 보존, 중복 드래그 차단. day-sync-plan·day-index-remap·today-arm-routine 23건 통과
+  - [완료] main 7885478f 기반 격리 검증. corepack pnpm test:unit 4475 통과·1 스킵, 대상 ESLint·lint:gate·tsc --noEmit 통과
+  - [대기] test:schema DB 설정 부재로 119건 스킵. 전체 lint 기존 guided-workout.tsx:652 오류 1건. http://127.0.0.1:3187 mobile-chromium test:e2e --max-failures=1 계정 준비 시 NEXT_PUBLIC_SUPABASE_URL 미설정으로 중단(1 실패·1 스킵·503 미실행). 검증 제약 안내 후 팔 루틴 한정 배포 승인 받음
+  - [대기] 배포 후 기기 확인
+
 - [진행중] 헬쑤 웹 주소 Google 검색 노출
   - [완료] 운영 / → /home → /login 확인. robots.txt·sitemap.xml 공개 확인
   - [완료] 비로그인 웹 소개·대표 주소 https://helthssu.co.kr 및 공개 사이트맵 적용. 앱·로그인 사용자는 기존 /home 유지

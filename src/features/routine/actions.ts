@@ -381,11 +381,12 @@ async function restartRoutineFromTodayActionImpl(): Promise<void> {
   // 현재 루틴을 기준 루틴으로 복원한다. (스냅샷 없으면 현재 일차만 유지)
   const { data: cur } = await supabase
     .from("user_routines")
-    .select("baseline_routine, start_date, rest_date")
+    .select("baseline_routine, custom_week, start_date, rest_date")
     .eq("user_id", user.id)
     .maybeSingle();
   const row = cur as {
     baseline_routine?: unknown;
+    custom_week?: unknown;
     start_date?: string | null;
     rest_date?: string | null;
   } | null;
@@ -439,13 +440,25 @@ async function restartRoutineFromTodayActionImpl(): Promise<void> {
 
   // 기준 루틴으로 구조가 바뀌었으면 day_index 도 그 루틴에 맞춰 재정렬.
   if (restoredBaseline && restoredRoutine) {
-    await syncRoutineExerciseDays(
+    // 주간 순서만 달라졌다면 같은 팔 부위도 원래 가슴·등·어깨 일차와 함께 옮긴다.
+    // 중복 일차는 등장 순서대로 한 번씩만 사용한다. 완전한 순열만 재매핑한다.
+    const current = normalizeCustomWeek(row?.custom_week);
+    const original = normalizeCustomWeek(baseline!.custom_week);
+    const remaining = current?.map((day) => day.join(","));
+    const dayOrder = remaining && original ? original.map((day) => {
+      const index = remaining.indexOf(day.join(","));
+      if (index >= 0) remaining[index] = "";
+      return index;
+    }) : undefined;
+    const synced = await syncRoutineExerciseDays(
       user.id,
       (restoredRoutine as { updated_at: string }).updated_at,
       baseline!.splits as number,
       baseline!.variant_id as string,
       (baseline!.custom_week ?? null) as DayBlockId[][] | null,
+      { dayOrder: dayOrder?.includes(-1) ? undefined : dayOrder },
     );
+    if (!synced.ok) throw new Error(synced.error);
   }
 
   revalidatePath("/routine");

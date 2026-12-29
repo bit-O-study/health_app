@@ -6,6 +6,8 @@
  * 계산한다(DB 접근 없음). 실제 적용(UPDATE/DELETE/INSERT)은 호출부가 한다.
  */
 
+import { planDayIndexRemap } from "@/features/routine/data";
+
 /** day_index NULL 을 내부 그룹 키로 표현 */
 export const NULL_DAY_KEY = -1;
 
@@ -154,24 +156,47 @@ export function planFocusDaySync(
   return ops;
 }
 
+// 설정 저장에는 드래그 순열이 없다. 하루 전체 구성이 일치하는 경우에만
+// 같은 보조 팔도 가슴·등·어깨와 함께 이동한다. 중복 일차는 등장 순서로 대응한다.
+function reorderedDays(previous: RoutineSlotShape[], next: RoutineSlotShape[]) {
+  if (!previous.length) return;
+  const keys = (slots: RoutineSlotShape[]) => Array.from({ length: 7 }, (_, day) =>
+    slots.filter((slot) => slot.dayIndex === day)
+      .map((slot) => `${slot.focus}:${routineSlotRole(slot)}`).join("|"),
+  );
+  const before = keys(previous);
+  const order: number[] = [];
+  for (const key of keys(next)) {
+    const index = before.findIndex((value, i) => value === key && !order.includes(i));
+    if (index < 0) return;
+    order.push(index);
+  }
+  return order;
+}
+
 export function planRoutineExerciseDaySync({
   rows,
   nextSlots,
   previousSlots = [],
-  initialUpdates = [],
+  dayOrder,
 }: {
   rows: RoutineExerciseSyncRow[];
   nextSlots: RoutineSlotShape[];
   previousSlots?: RoutineSlotShape[];
-  initialUpdates?: { id: string; dayIndex: number }[];
+  dayOrder?: number[];
 }): RoutineExerciseDaySyncMutation {
+  // 날짜만 옮길 때 빈 칸도 사용자 설정이다. 드리프트 수리나 복사를 하지 않는다.
+  const order = dayOrder ?? reorderedDays(previousSlots, nextSlots);
+  if (order) {
+    return {
+      updates: planDayIndexRemap(rows.map(({ id, dayIndex }) => ({ id, day_index: dayIndex })), order),
+      deleteIds: [],
+      insertRows: [],
+    };
+  }
+
   const original = rows.map((row) => ({ ...row }));
   const working = new Map(original.map((row) => [row.id, { ...row }]));
-
-  for (const update of initialUpdates) {
-    const row = working.get(update.id);
-    if (row) row.dayIndex = update.dayIndex;
-  }
 
   if (previousSlots.length > 0) {
     const snapshot = [...working.values()].map((row) => ({ ...row }));

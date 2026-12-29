@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { routineDaySlots } from "@/features/routine/data";
 
 import {
   NULL_DAY_KEY,
@@ -119,6 +120,32 @@ describe("planRoutineExerciseDaySync", () => {
     weightKg: 10,
     setDetails: null,
     memo: `${exerciseId} memo`,
+  });
+
+  const previousSlots = routineDaySlots(0, "custom", [
+    ["chest", "arm"], ["back", "arm"], ["rest"], ["rest"], ["shoulder", "arm"], ["lower"], ["rest"],
+  ]);
+  const nextSlots = routineDaySlots(0, "custom", [
+    ["back", "arm"], ["chest", "arm"], ["rest"], ["rest"], ["shoulder", "arm"], ["lower"], ["rest"],
+  ]);
+
+  it("설정에서 날짜만 바꾸면 세 팔 묶음이 각각 주 운동을 따라간다", () => {
+    expect(planRoutineExerciseDaySync({
+      rows: [row("a", 0, "pushdown"), row("b", 1, "curl"), row("c", 4, "hammer")],
+      previousSlots, nextSlots,
+    })).toEqual({
+      updates: [{ id: "a", dayIndex: 1 }, { id: "b", dayIndex: 0 }],
+      deleteIds: [], insertRows: [],
+    });
+  });
+
+  it("7일 드래그로 오늘이 된 빈 팔 칸에 다른 날 운동을 복사하지 않는다", () => {
+    expect(planRoutineExerciseDaySync({
+      rows: [row("a", 0, "pushdown"), row("c", 4, "hammer")],
+      nextSlots, dayOrder: [1, 0, 2, 3, 4, 5, 6],
+    })).toEqual({
+      updates: [{ id: "a", dayIndex: 1 }], deleteIds: [], insertRows: [],
+    });
   });
 
   it("이두·삼두 의미 슬롯 교환을 하나의 ID 기반 업데이트 묶음으로 만든다", () => {

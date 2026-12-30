@@ -1,0 +1,11 @@
+{
+  "name": "treadmill-scene",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "@pixiv/three-vrm": "3.4.5",
+    "esbuild": "0.25.0",
+    "three": "0.160.0"
+  }
+}

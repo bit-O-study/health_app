@@ -33,6 +33,9 @@ const eslintConfig = defineConfig([
     // 전체 문제의 대부분(에러 415 · 경고 10,871)이 여기서 나왔다.
     "performance-report-site/**",
 
+    // 런닝머신 3D 장면 묶음(원본은 tools/treadmill-scene/scene.js).
+    "public/treadmill/**",
+
     // Capacitor/Gradle 산출물 — native-bridge.js 등 생성 파일.
     "android/app/build/**",
     "android/**/build/**",

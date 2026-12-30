@@ -17,6 +17,7 @@ import {
   isDuplicateRunSessionError,
   normalizeRunSession,
   runSessionDate,
+  trustedRunKcal,
   type RunSessionInput,
 } from "@/features/running/run-session";
 import { parseRunContext } from "@/features/running/run-context";
@@ -159,18 +160,12 @@ export async function recordRunSessionAction(input: RunSessionInput & {
     .eq("user_id", user.id)
     .maybeSingle();
   const weightKg = weightOrDefault(profile?.weight_kg);
-  const caloriesKcal = Math.max(
-    0,
-    Math.round(
-      estimateConditioningKcal(
-        weightKg,
-        "running",
-        session.durationSec / 60,
-        session.avgKmh,
-        session.incline,
-      ),
-    ),
-  );
+  const runKcal = (speed: number, incline: number | null) =>
+    Math.max(0, Math.round(estimateConditioningKcal(weightKg, "running", session.durationSec / 60, speed, incline)));
+  // 런닝머신은 구간별 속도·경사로 쌓은 값이 평균으로 다시 낸 값보다 정확하다(화면과도 같다).
+  const caloriesKcal =
+    (input.fromWorkout && session.mode === "indoor" ? trustedRunKcal(input.caloriesKcal, runKcal(20, 15)) : null) ??
+    runKcal(session.avgKmh, session.incline);
 
   const forDate = runSessionDate(session.startedAt) ?? seoulYmd();
   const context = parseRunContext(input.context);

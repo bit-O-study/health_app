@@ -117,7 +117,7 @@ describe("운동모드 공통 규칙", () => {
     expect(restSrc2).not.toMatch(/useMemo\(\s*\(\) => \(\{[^}]*\bactive\b/);
     expect(src).toMatch(/resting \? \(\s*\/\/[^\n]*\n[^\n]*\n\s*<button[\s\S]{0,200}onClick=\{rest\.skip\}/);
     expect(src).toContain("휴식 끝내기");
-    expect(src).toContain("{resting ? null : (");
+    expect(src).toContain("{resting || indoorRunActive ? null : (");
   });
 
   it("지금 세트는 이름 옆에 크게(current-set, 20px) 하나뿐", () => {

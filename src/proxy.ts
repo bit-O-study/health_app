@@ -17,7 +17,8 @@ export const config = {
      *   세션에서 그 에셋 요청이 "관리자는 /admin 으로" 규칙에 걸려 /admin 으로
      *   307 리다이렉트돼 버린다(런닝모드 3D 모델이 안 뜨던 원인). 정적 확장자는
      *   여기서 모두 제외해 미들웨어가 손대지 않게 한다.
+     *   treadmill/ 은 런닝머신 3D 장면 파일(scene.html·scene.js·models)만 제외.
      */
-    "/((?!_next/static|_next/image|_vercel|sw\\.js|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|glb|gltf|bin|wasm|mp4|webm|ogg|mp3|wav|woff|woff2|ttf|otf|ico|json|txt|xml)$).*)",
+    "/((?!treadmill/(?:scene\\.|models/)|_next/static|_next/image|_vercel|sw\\.js|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|glb|gltf|bin|wasm|mp4|webm|ogg|mp3|wav|woff|woff2|ttf|otf|ico|json|txt|xml)$).*)",
   ],
 };

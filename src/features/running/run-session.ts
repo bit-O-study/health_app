@@ -17,6 +17,8 @@ export type RunSessionInput = {
   route?: RunRoutePoint[];
   /** 실내 런닝 걸음 수(운동 모드 카메라, 2026-12-17). 없으면 null. */
   steps?: number | null;
+  /** 런닝머신 — 속도를 바꿔 가며 구간별로 쌓은 kcal(화면에 보인 값). 서버가 범위를 확인하고 쓴다. */
+  caloriesKcal?: number | null;
 };
 
 export type ValidRunSession = {
@@ -55,6 +57,15 @@ export function runSessionDate(startedAt: string): string | null {
 
 export function isDuplicateRunSessionError(error: { code?: string } | null): boolean {
   return error?.code === "23505";
+}
+
+/**
+ * 기기가 보낸 kcal 을 써도 되는지 — 실내 런닝이고, 그 시간에 낼 수 있는 최대치 안일 때만.
+ * 아니면 null(서버가 평균 속도로 다시 계산한다).
+ */
+export function trustedRunKcal(value: unknown, maxKcal: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > maxKcal) return null;
+  return Math.round(value);
 }
 
 function finite(value: number): boolean {

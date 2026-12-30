@@ -1,652 +1,524 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
-import { createPortal } from "react-dom";
-import { Camera, Pause, PersonStanding, Play, SlidersHorizontal, Smartphone } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
+import { Eye, Pause, Play, Users } from "lucide-react";
+import { seoulYmd } from "@/features/routine/data";
+import { clockLabel, runProgress, targetSeconds } from "./indoor-run-progress";
 import {
-  clockLabel,
-  runProgress,
-  targetSeconds,
-} from "./indoor-run-progress";
-import {
-  feedGait,
-  gaitHint,
-  gaitSnapshot,
-  initialGait,
-  observeGait,
-  type GaitPoint,
-} from "./indoor-gait";
-import { IndoorRunManualForm } from "./indoor-run-manual-form";
-import {
-  treadmillResult,
+  addRunTime,
+  clampSetting,
+  EMPTY_TOTALS,
+  hiddenGap,
+  INDOOR_CHECKPOINT_KEY,
+  kmLabel,
+  paceLabel,
+  parseIndoorCheckpoint,
+  runResult,
+  SCENERY_NAME,
+  sceneryForDistance,
+  SETTING_RANGE,
+  type IndoorCheckpoint,
   type IndoorRunResult,
-  type TreadmillSettings,
-} from "./indoor-run-manual";
-export type { IndoorRunResult } from "./indoor-run-manual";
+  type RunSettings,
+  type RunTotals,
+  type SettingKind,
+} from "./indoor-run-session";
+import { CompanionSheet, FinishSheet, SettingSheet } from "./indoor-run-sheets";
+import { COMPANIONS, TreadmillSceneView, type CompanionKey, type SceneView } from "./treadmill-scene-view";
+export type { IndoorRunResult } from "./indoor-run-session";
 
-const VISION_URL =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/vision_bundle.mjs";
-const WASM_URL =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm";
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const nativeImport = new Function("u", "return import(u)") as (
-  u: string
-) => Promise<unknown>;
-type Landmarker = {
-  detectForVideo: (
-    v: HTMLVideoElement,
-    ts: number
-  ) => { landmarks?: GaitPoint[][] };
-  close: () => void;
-};
-type WakeLock = { release: () => Promise<void> };
-const LOST_AFTER_MS = 1500;
-/** 영상 자리·시간 카드 크기 고정 — 단계가 바뀌어도 화면이 밀리지 않게. */
-const STAGE = "h-[min(40vh,340px)]";
-const CARD = "h-[232px]";
-/** framing = 카메라·인식은 켜졌고 사용자가 위치를 맞추는 중(시간은 아직 안 쌓인다). */
-type Phase = "ready" | "loading" | "framing" | "running" | "paused" | "done" | "error";
+const COMPANION_KEY = "heltch.treadmill.companion";
+const TICK_MS = 250;
+const SAVE_EVERY_MS = 5_000;
+const CHEER_EVERY_SEC = 180;
+const TOAST_MS = 3_500;
+const GAP_NOTICE_MS = 60_000;
 
-/** 화면에 그릴 몸 선 — 어깨·팔·몸통·다리(MediaPipe Pose 번호). */
-const BONES: [number, number][] = [
-  [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
-  [11, 23], [12, 24], [23, 24],
-  [23, 25], [25, 27], [24, 26], [26, 28],
-];
+type Phase = "ready" | "running" | "paused";
+type OpenSheet = "finish" | "companion" | SettingKind | null;
 
-/** 인식된 몸 선을 카메라 위에 그린다 — 사용자가 '내가 어떻게 잡히는지' 보며 휴대폰을 맞추게. */
-function drawPose(canvas: HTMLCanvasElement | null, video: HTMLVideoElement, pose: GaitPoint[] | undefined) {
-  if (!canvas) return;
-  const w = video.videoWidth || 640;
-  const h = video.videoHeight || 480;
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.clearRect(0, 0, w, h);
-  if (!pose?.length) return;
-  const seen = (i: number) => {
-    const p = pose[i];
-    return !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility ?? 0) >= 0.6;
-  };
-  ctx.lineCap = "round";
-  ctx.lineWidth = Math.max(4, w / 110);
-  ctx.strokeStyle = "#45d6a0";
-  for (const [a, b] of BONES) {
-    if (!seen(a) || !seen(b)) continue;
-    ctx.beginPath();
-    ctx.moveTo(pose[a].x * w, pose[a].y * h);
-    ctx.lineTo(pose[b].x * w, pose[b].y * h);
-    ctx.stroke();
-  }
-  ctx.fillStyle = "#ffffff";
-  for (const [a, b] of BONES) {
-    for (const i of [a, b]) {
-      if (!seen(i)) continue;
-      ctx.beginPath();
-      ctx.arc(pose[i].x * w, pose[i].y * h, Math.max(5, w / 90), 0, Math.PI * 2);
-      ctx.fill();
-    }
+/** 운동 모드 아래 버튼이 부른다 — 끝내기 시트 열기 · 넘길 때 이어하기 기록 지우기. */
+export type IndoorRunHandle = { complete: () => void; discard: () => void };
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
 }
+function writeStorage(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* 저장소가 막힌 기기 — 이어하기만 안 된다 */
+  }
+}
+function savedCompanion(): CompanionKey {
+  const saved = readStorage(COMPANION_KEY);
+  return COMPANIONS.find((c) => c.key === saved)?.key ?? "Mina";
+}
 
-/** 운동 모드 아래 '밀어서 완료'가 부른다 — 지금까지 쌓인 시간으로 기록. */
-export type IndoorRunHandle = { complete: () => void };
+/** 한 번 누르면 한 칸, 길게 누르면 계속. */
+function StepButton({ label, disabled, onStep, children }: {
+  label: string;
+  disabled: boolean;
+  onStep: () => void;
+  children: ReactNode;
+}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repeated = useRef(false);
+  const step = useRef(onStep);
+  useEffect(() => {
+    step.current = onStep;
+  });
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  function repeat() {
+    repeated.current = true;
+    step.current();
+    timer.current = setTimeout(repeat, 120);
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        if (e.button !== 0) return;
+        repeated.current = false;
+        stop();
+        timer.current = setTimeout(repeat, 400);
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onPointerLeave={stop}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        stop();
+        // 길게 누른 뒤 따라오는 클릭만 무시한다. 키보드 클릭(detail 0)은 늘 한 칸.
+        const held = repeated.current && e.detail !== 0;
+        repeated.current = false;
+        if (!held) onStep();
+      }}
+      className="flex h-12 w-12 shrink-0 touch-manipulation select-none items-center justify-center rounded-full bg-white/10 text-2xl font-bold text-zinc-50 active:bg-brand/40 disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}
 
+/**
+ * 런닝머신(2026-12-29) — 센서 없이 속도·경사를 직접 맞추고, 실제 흐른 시간 × 그 속도로 거리·칼로리가 쌓인다.
+ * 위는 3D 풍경(1km 마다 바뀜)과 같이 뛰는 친구, 끝내기는 운동 모드 아래 '밀어서 런닝 끝내기' 하나.
+ * 속도·경사를 바꿔도 루틴은 바뀌지 않는다(오늘 완료 기록에만 남는다).
+ */
 export function IndoorRunPanel({
+  rowId,
   durationMin,
   initialSpeed,
   initialIncline,
+  weightKg,
+  isLast,
+  sessionPaused,
+  onSessionResume,
   onRecord,
+  onActiveChange,
   disabled,
   idle,
-  cardSlot,
   handleRef,
 }: {
+  rowId: string;
   durationMin: number | null;
   initialSpeed?: number | null;
   initialIncline?: number | null;
+  weightKg: number;
+  isLast: boolean;
+  /** 위쪽 운동 '일시정지' — 누르면 런닝도 같이 멈춘다(다시 달리기는 직접). */
+  sessionPaused?: boolean;
+  /** 운동이 멈춘 채 달리기를 시작하면 운동 시간도 같이 돌린다. */
+  onSessionResume?: () => void;
   onRecord: (result: IndoorRunResult) => void;
+  /** 쌓인 기록이 있는지 — 있으면 운동 모드가 스와이프를 막고 넘기기 전에 묻는다. */
+  onActiveChange: (active: boolean) => void;
   disabled?: boolean;
-  /** 카메라를 켜기 전 영상 자리에 보일 것 — 운동 모드의 원래 운동 영상. */
+  /** 다음 운동 영상 미리 받기. */
   idle?: ReactNode;
-  /** 시간 카드를 놓을 자리(운동 모드의 이름·속도·경사 줄 아래). */
-  cardSlot: HTMLElement | null;
   handleRef?: Ref<IndoorRunHandle>;
 }) {
-  const [phase, setPhase] = useState<Phase>("ready");
-  const [error, setError] = useState<string | null>(null);
-  const [runSec, setRunSec] = useState(0);
-  const [moving, setMoving] = useState(false);
-  const [hint, setHint] = useState(gaitHint("no-body"));
-  const [manual, setManual] = useState<TreadmillSettings | null>(null);
-  const [showManual, setShowManual] = useState(false);
-  const target = manual ? manual.minutes * 60 : targetSeconds(durationMin);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const overlayRef = useRef<HTMLCanvasElement>(null);
-  // 인식 실패 — 몸이 1.5초 넘게 안 잡힐 때만 작게 띄운다(잠깐 끊기는 건 깜빡이지 않게).
-  const [lost, setLost] = useState(false);
-  const lostRef = useRef(false);
-  const lostSince = useRef<number | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const landmarkerRef = useRef<Landmarker | null>(null);
-  const wakeRef = useRef<WakeLock | null>(null);
-  const rafRef = useRef(0);
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const generation = useRef(0);
-  const lastDetect = useRef(0);
-  const lastVideoTime = useRef(-1);
-  const gait = useRef(initialGait());
-  const baseSec = useRef(0);
-  const baseSteps = useRef(0);
-  const manualAt = useRef<number | null>(null);
-  const manualRef = useRef<TreadmillSettings | null>(null);
-  const startedAt = useRef<number | null>(null);
-  const phaseRef = useRef<Phase>("ready");
-  const recorded = useRef(false);
-
-  function changePhase(value: Phase) {
-    phaseRef.current = value;
-    setPhase(value);
-  }
-  function stopCamera() {
-    generation.current += 1;
-    cancelAnimationFrame(rafRef.current);
-    if (tickRef.current) clearInterval(tickRef.current);
-    if (loadTimer.current) clearTimeout(loadTimer.current);
-    tickRef.current = null;
-    loadTimer.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    landmarkerRef.current?.close();
-    landmarkerRef.current = null;
-    void wakeRef.current?.release().catch(() => {});
-    wakeRef.current = null;
-  }
-  function totals() {
-    // 이벤트·타이머에서만 호출하며 렌더 중에는 실행하지 않는다.
-    // eslint-disable-next-line react-hooks/purity
-    const now = performance.now();
-    const camera = gaitSnapshot(gait.current, now);
-    return {
-      ...camera,
-      seconds:
-        baseSec.current +
-        (manualAt.current != null
-          ? Math.max(0, now - manualAt.current) / 1000
-          : camera.seconds),
-      steps: baseSteps.current + camera.steps,
-    };
-  }
-  function foldSegment() {
-    const s = totals();
-    baseSec.current = s.seconds;
-    baseSteps.current = s.steps;
-    manualAt.current = null;
-    gait.current = initialGait();
-    setRunSec(s.seconds);
-    setMoving(false);
-  }
-  function fail(message: string) {
-    stopCamera();
-    foldSegment();
-    setError(message);
-    changePhase("error");
-  }
-  function loop(ts: number) {
-    const v = videoRef.current;
-    const lm = landmarkerRef.current;
-    if (
-      v &&
-      lm &&
-      v.readyState >= 2 &&
-      v.currentTime !== lastVideoTime.current &&
-      ts - lastDetect.current >= 50
-    ) {
-      lastDetect.current = ts;
-      lastVideoTime.current = v.currentTime;
-      try {
-        const pose = lm.detectForVideo(v, ts).landmarks?.[0];
-        const observation = observeGait(pose);
-        drawPose(overlayRef.current, v, pose);
-        const ok = observation.quality === "ready";
-        if (ok) lostSince.current = null;
-        else if (lostSince.current == null) lostSince.current = ts;
-        const nowLost = !ok && ts - (lostSince.current ?? ts) >= LOST_AFTER_MS;
-        if (nowLost !== lostRef.current) {
-          lostRef.current = nowLost;
-          setLost(nowLost);
-        }
-        // 위치 맞추는 동안(framing)은 보여 주기만 하고 시간은 쌓지 않는다.
-        if (phaseRef.current === "running")
-          gait.current = feedGait(gait.current, ts, observation);
-      } catch {
-        fail(
-          "움직임 인식이 멈췄어요. 다시 시도하거나 '수동 입력'으로 기록해 주세요. 누적 기록은 유지돼요."
-        );
-        return;
-      }
-    }
-    if (landmarkerRef.current) rafRef.current = requestAnimationFrame(loop);
-  }
-  function finish() {
-    stopCamera();
-    foldSegment();
-    changePhase("done");
-  }
-  function pause() {
-    stopCamera();
-    foldSegment();
-    changePhase("paused");
-  }
-  useEffect(() => stopCamera, []);
-  useEffect(() => {
-    function onHide() {
-      if (
-        document.visibilityState === "hidden" &&
-        (phaseRef.current === "running" ||
-          phaseRef.current === "loading" ||
-          phaseRef.current === "framing")
-      )
-        pause();
-    }
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  function beginTicker(goal: number) {
-    // 시작 버튼/모델 준비 완료 콜백에서만 세션 시각을 정한다.
-    // eslint-disable-next-line react-hooks/purity
-    if (startedAt.current == null) startedAt.current = Date.now();
-    changePhase("running");
-    tickRef.current = setInterval(() => {
-      const s = totals();
-      setRunSec(s.seconds);
-      setMoving(s.active);
-      setHint(
-        s.active
-          ? s.movement === "walking"
-            ? "걷는 중 · 추정"
-            : "뛰는 중 · 추정"
-          : gaitHint(s.quality)
-      );
-      if (s.seconds >= goal) finish();
-    }, 250);
-    const token = generation.current;
-    const nav = navigator as Navigator & {
-      wakeLock?: { request: (t: "screen") => Promise<WakeLock> };
-    };
-    void nav.wakeLock
-      ?.request("screen")
-      .then((lock) => {
-        if (token !== generation.current) void lock.release().catch(() => {});
-        else wakeRef.current = lock;
-      })
-      .catch(() => {});
-  }
-  function startManual(settings: TreadmillSettings) {
-    if (disabled || recorded.current) return;
-    stopCamera();
-    foldSegment();
-    manualRef.current = settings;
-    setManual(settings);
-    setShowManual(false);
-    setError(null);
-    // 사용자가 수동 타이머 시작을 누른 시각.
-    // eslint-disable-next-line react-hooks/purity
-    manualAt.current = performance.now();
-    beginTicker(settings.minutes * 60);
-  }
-  async function start() {
-    if (
-      disabled ||
-      recorded.current ||
-      phaseRef.current === "loading" ||
-      phaseRef.current === "framing" ||
-      phaseRef.current === "running"
-    )
-      return;
-    if (manualRef.current) {
-      startManual(manualRef.current);
-      return;
-    }
-    stopCamera();
-    setError(null);
-    changePhase("loading");
-    const token = generation.current;
-    loadTimer.current = setTimeout(() => {
-      if (token === generation.current)
-        fail("준비가 지연되고 있어요. 다시 시도하거나 '수동 입력'으로 기록해 주세요.");
-    }, 25_000);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "user",
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-        },
-        audio: false,
-      });
-      if (token !== generation.current || !videoRef.current) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRef.current = stream;
-      videoRef.current.srcObject = stream;
-      await videoRef.current.play();
-      const vision = (await nativeImport(VISION_URL)) as {
-        FilesetResolver: { forVisionTasks: (p: string) => Promise<unknown> };
-        PoseLandmarker: {
-          createFromOptions: (f: unknown, o: unknown) => Promise<Landmarker>;
-        };
-      };
-      if (token !== generation.current) return;
-      const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
-      if (token !== generation.current) return;
-      const make = (delegate: "GPU" | "CPU") =>
-        vision.PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate },
-          runningMode: "VIDEO",
-          numPoses: 1,
-        });
-      let lm: Landmarker;
-      try {
-        lm = await make("GPU");
-      } catch {
-        if (token !== generation.current) return;
-        lm = await make("CPU");
-      }
-      if (token !== generation.current) {
-        lm.close();
-        return;
-      }
-      if (loadTimer.current) clearTimeout(loadTimer.current);
-      loadTimer.current = null;
-      landmarkerRef.current = lm;
-      gait.current = initialGait();
-      lastDetect.current = 0;
-      lastVideoTime.current = -1;
-      setHint(gaitHint("no-body"));
-      lostSince.current = null;
-      lostRef.current = false;
-      setLost(false);
-      // ② 위치 맞추기 — 내 모습과 몸 선을 보여 주고, '이대로 시작'을 누르면 기록을 시작한다.
-      changePhase("framing");
-      rafRef.current = requestAnimationFrame(loop);
-    } catch (e) {
-      if (token !== generation.current) return;
-      const name = e instanceof Error ? `${e.name} ${e.message}` : "";
-      fail(
-        /denied|permission|NotAllowed/i.test(name)
-          ? "카메라 권한이 꺼져 있어요. 권한을 허용하거나 '수동 입력'으로 기록해 주세요."
-          : "카메라를 준비하지 못했어요. 인터넷 연결을 확인하거나 '수동 입력'으로 기록해 주세요."
-      );
-    }
-  }
-  function submitResult(result: IndoorRunResult) {
-    if (disabled || recorded.current) return;
-    recorded.current = true;
-    stopCamera();
-    onRecord(result);
-  }
-  function complete() {
-    if (disabled || recorded.current) return;
-    const s = totals();
-    stopCamera();
-    record(s.seconds, s.steps);
-  }
-  function record(seconds: number, stepCount: number) {
-    const sec = Math.round(seconds);
-    // 완료 버튼 이벤트에서만 읽는 대체 시작 시각.
-    // eslint-disable-next-line react-hooks/purity
-    const begin = startedAt.current ?? Date.now() - sec * 1000;
-    const settings = manualRef.current;
-    submitResult({
-      runSec: sec,
-      steps: settings ? null : stepCount,
-      tracking: settings ? "manual" : "camera",
-      distanceM: settings ? Math.round((settings.speedKmh * sec) / 3.6) : 0,
-      avgKmh: settings?.speedKmh ?? null,
-      incline: settings?.incline ?? null,
-      startedAt: new Date(begin).toISOString(),
-      endedAt: new Date(begin + Math.max(1, sec) * 1000).toISOString(),
-    });
-  }
-  function confirmStart() {
-    if (disabled || recorded.current || phaseRef.current !== "framing") return;
-    gait.current = initialGait();
-    beginTicker(target);
-  }
-  function openManual() {
-    if (
-      phaseRef.current === "running" ||
-      phaseRef.current === "loading" ||
-      phaseRef.current === "framing"
-    )
-      pause();
-    setShowManual(true);
-  }
-  useImperativeHandle(handleRef, () => ({ complete }));
-  const pill =
-    "inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-5 text-sm font-semibold transition disabled:opacity-40";
-  const showCamera = !manual && (phase === "running" || phase === "loading" || phase === "framing");
-  const progress = runProgress(runSec, target);
-  // 🔴 런닝머신(2026-12-22) — 운동 모드 구조를 그대로 쓴다.
-  //    영상 자리 = 운동 영상(카메라를 켜면 내 모습 + 인식된 몸 선), 이름·속도·경사 줄은 운동 모드 것,
-  //    시간 카드 = 플랭크 타이머 자리, 완료 = 아래 '밀어서 완료'. 순서: 카메라 켜기 → 위치 맞추기 → 이대로 시작.
-  const card = showManual ? (
-    <div data-testid="indoor-run-card" className="mt-4 w-full">
-      <IndoorRunManualForm
-        initial={
-          manual ?? {
-            incline: initialIncline ?? 0,
-            speedKmh: initialSpeed ?? 6,
-            minutes: runSec >= 60 ? Math.round(runSec / 6) / 10 : target / 60,
-          }
-        }
-        disabled={disabled}
-        onComplete={(v) => submitResult(treadmillResult(v))}
-        onTimer={(v) => startManual(v)}
-        onCancel={() => setShowManual(false)}
-      />
-    </div>
-  ) : (
-    <div
-      data-testid="indoor-run-card"
-      data-phase={phase}
-      className={`${CARD} mt-4 flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl border border-white/10 bg-white/5 px-4 py-4 backdrop-blur-md`}
-    >
-      <p className="text-xs font-medium text-zinc-400">
-        {manual
-          ? "수동 타이머"
-          : phase === "framing"
-          ? "2단계 · 위치 맞추기"
-          : phase === "running" || phase === "paused" || phase === "done"
-          ? "3단계 · 기록"
-          : "1단계 · 카메라 켜기"}
-      </p>
-      <b
-        data-testid="indoor-run-time"
-        className={`text-5xl font-medium tabular-nums tracking-tight ${
-          phase === "done" ? "text-brand" : "text-zinc-50"
-        }`}
-      >
-        {clockLabel(runSec)}
-      </b>
-      <div
-        role="progressbar"
-        aria-label="운동 목표 진행률"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(progress * 100)}
-        className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/10"
-      >
-        <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} />
-      </div>
-      <p
-        role="status"
-        data-testid={phase === "running" ? "indoor-run-state" : phase === "error" ? "indoor-run-error" : undefined}
-        data-moving={phase === "running" ? (moving ? "1" : "0") : undefined}
-        className={`line-clamp-2 flex h-10 items-center justify-center text-center text-xs leading-5 ${
-          phase === "error" ? "text-amber-300" : "text-zinc-400"
-        }`}
-      >
-        {phase === "error"
-          ? error
-          : phase === "running"
-          ? manual
-            ? `목표 ${clockLabel(target)} · 쉴 때는 중지를 눌러 주세요`
-            : `${hint} · 걷거나 뛰는 동안만 쌓여요`
-          : phase === "framing"
-          ? "위 화면 속 상체에 초록 선이 그려지면 '이대로 시작'을 눌러요"
-          : phase === "loading"
-          ? "카메라·움직임 인식 준비 중…"
-          : phase === "paused"
-          ? "중지됨 · 누적 기록은 유지돼요"
-          : phase === "done"
-          ? `목표 ${clockLabel(target)} 달성 · 아래를 밀어 완료해요`
-          : `목표 ${clockLabel(target)} · 카메라를 켜면 위에 내 모습이 보여요`}
-      </p>
-      {/* 버튼 줄은 끝난 뒤에도 자리를 지킨다(숨김만) — 카드 크기가 변하지 않게. */}
-      <div
-        aria-hidden={phase === "done" ? true : undefined}
-        className={`mt-1 flex h-10 items-center justify-center gap-2 ${phase === "done" ? "invisible" : ""}`}
-      >
-          {phase === "running" ? (
-            <button type="button" onClick={pause} className={`${pill} bg-white text-zinc-950 hover:bg-zinc-200`}>
-              <Pause aria-hidden="true" size={15} />
-              중지
-            </button>
-          ) : phase === "framing" ? (
-            <button
-              type="button"
-              data-testid="indoor-run-begin"
-              onClick={confirmStart}
-              disabled={disabled}
-              className={`${pill} bg-brand text-zinc-950`}
-            >
-              <Play aria-hidden="true" size={15} />
-              이대로 시작
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-testid="indoor-run-start"
-              onClick={() => void start()}
-              disabled={disabled || phase === "loading"}
-              className={`${pill} bg-white text-zinc-950 hover:bg-zinc-200`}
-            >
-              {manual ? <Play aria-hidden="true" size={15} /> : <Camera aria-hidden="true" size={15} />}
-              {phase === "loading"
-                ? "준비 중…"
-                : manual
-                ? "계속"
-                : phase === "paused"
-                ? "카메라 다시 켜기"
-                : phase === "error"
-                ? "다시 시도"
-                : "카메라 켜기"}
-            </button>
-          )}
-          <button
-            type="button"
-            data-testid="indoor-run-direct"
-            onClick={openManual}
-            disabled={disabled}
-            className={`${pill} bg-white/10 px-4 font-medium text-zinc-200 hover:bg-white/15`}
-          >
-            <SlidersHorizontal aria-hidden="true" size={15} />
-            수동 입력
-          </button>
-      </div>
-    </div>
+  const [restored] = useState<IndoorCheckpoint | null>(() =>
+    parseIndoorCheckpoint(readStorage(INDOOR_CHECKPOINT_KEY), rowId, seoulYmd()),
   );
+  const [phase, setPhase] = useState<Phase>(restored ? "paused" : "ready");
+  const [totals, setTotals] = useState<RunTotals>(restored?.totals ?? EMPTY_TOTALS);
+  const [settings, setSettings] = useState<RunSettings>(
+    () => restored?.settings ?? {
+      speedKmh: clampSetting("speed", initialSpeed || 6),
+      incline: clampSetting("incline", initialIncline ?? 0),
+    },
+  );
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const [view, setView] = useState<SceneView>("fp");
+  const [companion, setCompanion] = useState<CompanionKey>(savedCompanion);
+  const [cheerCount, setCheerCount] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(restored ? "달리던 기록을 불러왔어요" : null);
+  /** 화면이 꺼져 있던 동안 더한 몫 — '빼기'가 이만큼만 되돌린다. */
+  const [gap, setGapState] = useState<RunTotals | null>(restored?.gap ?? null);
+  const [sceneReady, setSceneReady] = useState(false);
+
+  const phaseRef = useRef(phase);
+  const totalsRef = useRef(totals);
+  const settingsRef = useRef(settings);
+  const lastAt = useRef(0);
+  const savedAt = useRef(0);
+  const startedMs = useRef(restored?.startedMs ?? 0);
+  const sessionId = useRef(restored?.clientSessionId ?? "");
+  const closed = useRef(false);
+  const gapRef = useRef(gap);
+
+  const target = targetSeconds(durationMin);
+  const scenery = sceneryForDistance(totals.distanceM);
+  const active = totals.sec > 0;
+
+  function setGap(next: RunTotals | null) {
+    gapRef.current = next;
+    setGapState(next);
+  }
+  function save() {
+    if (closed.current || totalsRef.current.sec <= 0) return;
+    savedAt.current = Date.now();
+    const checkpoint: IndoorCheckpoint = {
+      version: 1,
+      rowId,
+      forDate: seoulYmd(),
+      clientSessionId: sessionId.current,
+      startedMs: startedMs.current,
+      totals: totalsRef.current,
+      settings: settingsRef.current,
+      gap: gapRef.current,
+    };
+    writeStorage(INDOOR_CHECKPOINT_KEY, JSON.stringify(checkpoint));
+  }
+  function changePhase(next: Phase) {
+    phaseRef.current = next;
+    setPhase(next);
+  }
+  /** 지금까지 흐른 시간을 그때 속도·경사로 더한다. 값을 바꾸기 전에 항상 먼저 부른다. */
+  function advance() {
+    const now = Date.now();
+    const dt = (now - lastAt.current) / 1000;
+    lastAt.current = now;
+    if (phaseRef.current !== "running" || closed.current || !(dt > 0)) return;
+    const kind = hiddenGap(dt);
+    if (kind === "abandon") {
+      changePhase("paused");
+      setGap(null);
+      setNotice("오래 꺼져 있어서 멈춰 뒀어요");
+      save();
+      return;
+    }
+    const before = totalsRef.current;
+    const after = addRunTime(before, settingsRef.current, dt, weightKg);
+    totalsRef.current = after;
+    setTotals(after);
+    if (kind === "notice") setGap(addRunTime(EMPTY_TOTALS, settingsRef.current, dt, weightKg));
+    const km = Math.floor(after.distanceM / 1000);
+    if (km > Math.floor(before.distanceM / 1000)) {
+      setToast(`${km}km 달렸어요! 이제 ${SCENERY_NAME[sceneryForDistance(after.distanceM)]}이에요`);
+      setCheerCount((n) => n + 1);
+    } else if (before.sec < target && after.sec >= target) {
+      setToast("목표 달성! 더 뛰어도 좋아요");
+      setCheerCount((n) => n + 1);
+    } else if (Math.floor(after.sec / CHEER_EVERY_SEC) > Math.floor(before.sec / CHEER_EVERY_SEC)) {
+      setCheerCount((n) => n + 1);
+    }
+    if (now - savedAt.current >= SAVE_EVERY_MS) save();
+  }
+
+  // 타이머·화면 이벤트가 늘 최신 함수를 부르게.
+  const latest = useRef({ advance, save, toggleRun, setGap });
+  useEffect(() => {
+    latest.current = { advance, save, toggleRun, setGap };
+  });
+  useEffect(() => {
+    if (sessionPaused && phaseRef.current === "running") latest.current.toggleRun();
+  }, [sessionPaused]);
+  useEffect(() => {
+    if (!gap) return;
+    const timer = setTimeout(() => latest.current.setGap(null), GAP_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [gap]);
+  useEffect(() => {
+    if (phase !== "running") return;
+    // 숨은 화면에선 타이머가 띄엄띄엄 돌아 공백을 잘게 쪼갠다 — 돌아왔을 때 한 번에 더한다.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") latest.current.advance();
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [phase]);
+  useEffect(() => {
+    function onVisibility() {
+      latest.current.advance();
+      if (document.visibilityState === "hidden") latest.current.save();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      // 운동 모드를 닫아도 달린 만큼은 이어하기로 남긴다.
+      latest.current.advance();
+      latest.current.save();
+    };
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const notifyActive = useRef(onActiveChange);
+  useEffect(() => {
+    notifyActive.current = onActiveChange;
+  });
+  useEffect(() => {
+    notifyActive.current(active);
+    return () => notifyActive.current(false);
+  }, [active]);
+
+  function toggleRun() {
+    if (disabled || closed.current) return;
+    setNotice(null);
+    if (phaseRef.current === "running") {
+      advance();
+      changePhase("paused");
+      save();
+      return;
+    }
+    if (!sessionId.current) {
+      sessionId.current = crypto.randomUUID();
+      startedMs.current = Date.now();
+    }
+    lastAt.current = Date.now();
+    changePhase("running");
+    if (sessionPaused) onSessionResume?.();
+  }
+  function changeSetting(kind: SettingKind, value: number) {
+    advance();
+    const next = clampSetting(kind, value);
+    const updated = kind === "speed"
+      ? { ...settingsRef.current, speedKmh: next }
+      : { ...settingsRef.current, incline: next };
+    settingsRef.current = updated;
+    setSettings(updated);
+  }
+  function undoGap() {
+    if (!gap) return;
+    const t = totalsRef.current;
+    const back: RunTotals = {
+      sec: Math.max(0, t.sec - gap.sec),
+      distanceM: Math.max(0, t.distanceM - gap.distanceM),
+      kcal: Math.max(0, t.kcal - gap.kcal),
+      inclineSec: Math.max(0, t.inclineSec - gap.inclineSec),
+    };
+    totalsRef.current = back;
+    setTotals(back);
+    setGap(null);
+    save();
+  }
+  function confirmFinish() {
+    if (disabled || closed.current) return;
+    advance();
+    closed.current = true;
+    writeStorage(INDOOR_CHECKPOINT_KEY, null);
+    setSheet(null);
+    changePhase("paused");
+    onRecord(runResult(totalsRef.current, startedMs.current, sessionId.current));
+  }
+  useImperativeHandle(handleRef, () => ({
+    complete() {
+      if (disabled || closed.current) return;
+      advance();
+      if (totalsRef.current.sec <= 0) setNotice("먼저 '달리기 시작'을 눌러 주세요");
+      else setSheet("finish");
+    },
+    discard() {
+      closed.current = true;
+      writeStorage(INDOOR_CHECKPOINT_KEY, null);
+    },
+  }));
+
+  const left = target - totals.sec;
+  const status = notice
+    ?? (phase === "ready"
+      ? `목표 ${clockLabel(target)} · 런닝머신에 맞춰 속도를 정해요`
+      : left <= 0
+        ? `목표 달성 · +${clockLabel(-left)} 더 달렸어요`
+        : `${phase === "paused" ? "멈춤" : `목표 ${clockLabel(target)}`} · ${Math.ceil(left / 60)}분 남았어요`);
+  const chip = "rounded-full bg-black/60 px-3 text-xs font-semibold text-white";
+  const dials: { kind: SettingKind; name: string; unit: string; value: number; note: string }[] = [
+    { kind: "speed", name: "속도", unit: "km/h", value: settings.speedKmh, note: `${paceLabel(3600 / settings.speedKmh)}/km` },
+    { kind: "incline", name: "경사", unit: "%", value: settings.incline, note: settings.incline >= 3 ? "오르막" : settings.incline > 0 ? "완만" : "평지" },
+  ];
+
   return (
-    <>
-      {/* 🔴 영상 자리 — 크기 고정(2026-12-22 사용자: 시작해도 UI 가 바뀌지 않게).
-          안내 문구 · 준비 중 · 카메라가 모두 같은 상자 안에서 바뀐다. video 는 늘 붙어 있어야 ref 로 스트림을 건다. */}
-      <div data-testid="indoor-run-panel" data-phase={phase} className="w-full">
-        {idle}
-        <div
-          data-testid="indoor-run-stage"
-          className={`${STAGE} relative mx-auto w-full max-w-md overflow-hidden bg-black`}
-        >
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            aria-label="런닝머신 카메라"
-            className={`absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)] ${showCamera ? "" : "invisible"}`}
-          />
-          <canvas
-            ref={overlayRef}
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 h-full w-full object-contain [transform:scaleX(-1)] ${showCamera ? "" : "invisible"}`}
-          />
-          {/* 카메라를 켜기 전 — 어떻게 세워 두면 되는지와 무엇으로 기록되는지(같은 상자 안). */}
-          {showCamera ? null : (
-            <div
-              data-testid="indoor-run-guide"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-zinc-900 px-6 text-center"
-            >
-              <span className="flex items-center gap-1 text-brand" aria-hidden="true">
-                <Smartphone size={26} />
-                <PersonStanding size={30} />
-              </span>
-              {manual ? (
-                <>
-                  <p className="text-lg font-semibold text-zinc-50">수동 타이머로 기록해요</p>
-                  <p className="text-sm leading-6 text-zinc-300">
-                    {manual.speedKmh}km/h · 경사 {manual.incline}%
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-lg font-semibold text-zinc-50">상체가 잘 보이게 휴대폰을 세워 주세요</p>
-                  <p className="text-sm leading-6 text-zinc-300">
-                    걷거나 뛸 때 상체가 흔들리는 것으로 시간이 기록돼요.
-                    <br />
-                    다리는 안 보여도 괜찮아요.
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-          {phase === "loading" ? (
-            <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-zinc-300">
-              카메라 준비 중…
-            </p>
-          ) : null}
-          {/* 잘 잡히면 아무것도 띄우지 않고, 안 잡힐 때만 작게 '인식 실패'. */}
-          {lost && showCamera && phase !== "loading" ? (
-            <p
-              role="status"
-              data-testid="indoor-run-lost"
-              className="absolute left-1/2 top-3 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold text-amber-300 ring-1 ring-amber-300/40"
-            >
-              <PersonStanding size={14} aria-hidden="true" />
-              인식 실패
-            </p>
-          ) : null}
-          {/* 위치를 맞추는 동안엔 화면을 보면서 바로 누를 수 있게 카메라 위에도 둔다. */}
-          {phase === "framing" ? (
-            <button
-              type="button"
-              data-testid="indoor-run-begin-overlay"
-              onClick={confirmStart}
-              disabled={disabled}
-              className={`${pill} absolute bottom-3 left-1/2 h-12 -translate-x-1/2 bg-brand px-6 text-base text-zinc-950 shadow-lg`}
-            >
-              <Play aria-hidden="true" size={17} />
-              이대로 시작
-            </button>
-          ) : null}
+    <section data-testid="indoor-run-panel" data-phase={phase} aria-label="런닝머신" className="w-full">
+      {idle}
+      <div data-testid="indoor-run-stage" className="relative h-[clamp(150px,calc(100dvh-490px),300px)] w-full overflow-hidden bg-black">
+        <TreadmillSceneView
+          scenery={scenery}
+          companion={companion}
+          view={view}
+          running={phase === "running"}
+          speedKmh={settings.speedKmh}
+          distanceM={totals.distanceM}
+          cheerCount={cheerCount}
+          onReadyChange={setSceneReady}
+        />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/60 to-transparent" />
+        <div className="pointer-events-none absolute left-4 top-3 flex items-center gap-2">
+          <h2 className="text-lg font-bold text-white">런닝머신</h2>
+          <span data-testid="indoor-run-scenery" className={`${chip} py-1`}>{SCENERY_NAME[scenery]}</span>
         </div>
+        {sceneReady ? <>
+        <button
+          type="button"
+          aria-label={`시점 바꾸기, 지금 ${view === "fp" ? "1인칭" : "3인칭"}`}
+          onClick={() => setView(view === "fp" ? "tp" : "fp")}
+          className={`${chip} absolute right-3 top-2 inline-flex h-11 items-center gap-1.5`}
+        >
+          <Eye aria-hidden="true" size={15} />
+          {view === "fp" ? "1인칭" : "3인칭"}
+        </button>
+        <button
+          type="button"
+          aria-label={`같이 뛰는 친구 바꾸기, 지금 ${COMPANIONS.find((c) => c.key === companion)?.name}`}
+          onClick={() => setSheet("companion")}
+          className={`${chip} absolute bottom-2 right-3 inline-flex h-11 items-center gap-1.5`}
+        >
+          <Users aria-hidden="true" size={15} />
+          {COMPANIONS.find((c) => c.key === companion)?.name}
+        </button>
+        </> : null}
+        <p
+          role="status"
+          className={`pointer-events-none absolute inset-x-4 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-2xl bg-zinc-950/85 px-4 py-2.5 text-center text-sm font-bold text-white transition-opacity motion-reduce:transition-none ${toast ? "opacity-100" : "opacity-0"}`}
+        >
+          {toast}
+        </p>
       </div>
-      {cardSlot ? createPortal(card, cardSlot) : null}
-    </>
+
+      <div className="flex flex-col gap-2 px-4 pt-2">
+        <div
+          data-testid="indoor-run-card"
+          className="flex h-[148px] flex-col items-center justify-between overflow-hidden rounded-3xl ring-1 ring-inset ring-white/10 bg-white/5 px-4 py-2.5"
+        >
+          <b
+            data-testid="indoor-run-time"
+            className={`text-5xl font-bold leading-none tabular-nums tracking-tight ${phase === "paused" ? "text-zinc-400" : "text-zinc-50"}`}
+          >
+            {clockLabel(totals.sec)}
+          </b>
+          <div
+            role="progressbar"
+            aria-label="운동 목표 진행률"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(runProgress(totals.sec, target) * 100)}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+          >
+            <div className="h-full rounded-full bg-brand" style={{ width: `${runProgress(totals.sec, target) * 100}%` }} />
+          </div>
+          <dl className="grid w-full grid-cols-2 text-center">
+            <div>
+              <dt className="sr-only">달린 거리</dt>
+              <dd data-testid="indoor-run-km" className="text-3xl font-bold leading-none tabular-nums">
+                {kmLabel(totals.distanceM)}<small className="ml-1 text-sm font-semibold text-zinc-300">km</small>
+              </dd>
+            </div>
+            <div>
+              <dt className="sr-only">칼로리</dt>
+              <dd data-testid="indoor-run-kcal" className="text-3xl font-bold leading-none tabular-nums">
+                {Math.floor(totals.kcal)}<small className="ml-1 text-sm font-semibold text-zinc-300">kcal</small>
+              </dd>
+            </div>
+          </dl>
+          {gap ? (
+            <p className="flex h-6 items-center gap-1 text-xs text-zinc-200">
+              화면이 꺼져 있던 {Math.round(gap.sec / 60)}분도 기록했어요
+              <button type="button" onClick={undoGap} className="relative h-6 px-2 font-bold text-brand after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-['']">
+                빼기
+              </button>
+            </p>
+          ) : (
+            <p data-testid="indoor-run-state" role={notice ? "status" : undefined} className="h-6 truncate text-xs leading-6 text-zinc-300">{status}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {dials.map((d) => {
+            const { min, max, step } = SETTING_RANGE[d.kind];
+            return (
+              <div key={d.kind} className="flex h-[84px] flex-col items-center justify-center gap-1 rounded-3xl ring-1 ring-inset ring-white/10 bg-white/5 px-1.5">
+                <span className="text-xs font-semibold leading-none text-zinc-300">{d.name} {d.unit}</span>
+                <div className="flex w-full items-center justify-between">
+                  <StepButton label={`${d.name} 0.5 내리기`} disabled={d.value <= min} onStep={() => changeSetting(d.kind, settingsRef.current[d.kind === "speed" ? "speedKmh" : "incline"] - step)}>−</StepButton>
+                  <button
+                    type="button"
+                    data-testid={`indoor-run-${d.kind}`}
+                    aria-label={`${d.name} ${d.value.toFixed(1)} ${d.unit}, 눌러서 직접 입력`}
+                    onClick={() => setSheet(d.kind)}
+                    className="flex h-12 min-w-11 flex-1 flex-col items-center justify-center"
+                  >
+                    <b className="text-2xl font-bold leading-none tabular-nums underline decoration-white/40 decoration-dotted underline-offset-4">{d.value.toFixed(1)}</b>
+                    <small className="mt-1.5 whitespace-nowrap text-xs leading-none text-zinc-300">{d.note}</small>
+                  </button>
+                  <StepButton label={`${d.name} 0.5 올리기`} disabled={d.value >= max} onStep={() => changeSetting(d.kind, settingsRef.current[d.kind === "speed" ? "speedKmh" : "incline"] + step)}>+</StepButton>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          data-testid="indoor-run-toggle"
+          onClick={toggleRun}
+          disabled={disabled}
+          className={`flex h-12 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-40 ${phase === "running" ? "bg-white/10 text-zinc-50" : "bg-brand text-zinc-950"}`}
+        >
+          {phase === "running" ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
+          {phase === "running" ? "런닝 멈추기" : phase === "paused" ? "이어 달리기" : "달리기 시작"}
+        </button>
+      </div>
+
+      {sheet === "finish" ? (
+        <FinishSheet totals={totals} isLast={isLast} onConfirm={confirmFinish} onClose={() => setSheet(null)} />
+      ) : sheet === "companion" ? (
+        <CompanionSheet
+          value={companion}
+          onPick={(key) => {
+            setCompanion(key);
+            writeStorage(COMPANION_KEY, key);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : sheet ? (
+        <SettingSheet
+          key={sheet}
+          kind={sheet}
+          value={sheet === "speed" ? settings.speedKmh : settings.incline}
+          onApply={(v) => {
+            changeSetting(sheet, v);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+    </section>
   );
 }

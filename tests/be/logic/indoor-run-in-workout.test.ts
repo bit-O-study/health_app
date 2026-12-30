@@ -2,12 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RUN_MIN,
-  FACE_MAX_AGE_MS,
-  RUNNING_INTENSITY_MIN,
-  accrueRunSeconds,
   clockLabel,
   isIndoorRunItem,
-  isRunningNow,
   MIN_RUN_RECORD_SEC,
   recordedLabel,
   recordedMinutes,
@@ -18,28 +14,13 @@ import { runRowHeadline } from "@/features/running/run-records-view";
 
 const read = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 
-describe("운동 모드 속 실내 런닝 — 뛰는 동안만 시간이 찬다", () => {
+describe("운동 모드 속 런닝머신 — 목표·표시", () => {
   it("워밍업·마무리의 '런닝' 항목에만 나온다", () => {
     expect(isIndoorRunItem({ kind: "cooldown", itemId: "running" })).toBe(true);
     expect(isIndoorRunItem({ kind: "warmup", itemId: "running" })).toBe(true);
     expect(isIndoorRunItem({ kind: "cooldown", itemId: "cycling" })).toBe(false);
     expect(isIndoorRunItem({ kind: "main", itemId: "running" })).toBe(false);
     expect(isIndoorRunItem(null)).toBe(false);
-  });
-
-  it("얼굴이 보이고 흔들림이 기준 이상이어야 '뛰는 중'", () => {
-    const now = 10_000;
-    expect(isRunningNow(RUNNING_INTENSITY_MIN, now - 100, now)).toBe(true);
-    expect(isRunningNow(RUNNING_INTENSITY_MIN - 0.01, now - 100, now)).toBe(false);
-    expect(isRunningNow(0.9, now - FACE_MAX_AGE_MS - 1, now)).toBe(false);
-    expect(isRunningNow(0.9, 0, now)).toBe(false);
-  });
-
-  it("뛰는 중에만 시간을 더하고, 한 번에 2초 넘게는 더하지 않는다", () => {
-    expect(accrueRunSeconds(10, true, 500)).toBe(10.5);
-    expect(accrueRunSeconds(10, false, 500)).toBe(10);
-    expect(accrueRunSeconds(10, true, 60_000)).toBe(12);
-    expect(accrueRunSeconds(10, true, -5)).toBe(10);
   });
 
   it("목표는 루틴의 런닝 시간, 없으면 10분", () => {
@@ -74,23 +55,27 @@ describe("운동 모드 속 실내 런닝 — 뛰는 동안만 시간이 찬다"
 });
 
 describe("화면 연결", () => {
-  it("설정이 켜져 있으면 런닝 차례 영상 자리에 런닝머신 패널(카메라 전엔 원래 영상), 밀어서 완료로 기록", () => {
+  it("설정이 켜져 있으면 런닝 차례 영상 자리에 런닝머신 패널", () => {
     const gw = read("src/features/workout-timer/guided-workout.tsx");
     expect(gw).toContain("const indoorRunActive = indoorRun && !!item && item.kind !== \"main\" && isIndoorRunItem(item);");
     // 영상(ItemVisual) 자리를 패널이 대신한다.
-    expect(gw).toMatch(/\{indoorRunActive \? \(\n\s+<IndoorRunPanel[\s\S]{0,700}\) : \(\n\s+<>\n\s+<NextVideoPreload/);
-    expect(gw).toContain("onClick={indoorRunActive ? () => indoorRef.current?.complete() : complete}");
+    expect(gw).toMatch(/\{indoorRunActive \? \(\n\s+<IndoorRunPanel[\s\S]{0,900}\) : \(\n\s+<>\n\s+<NextVideoPreload/);
     expect(gw).toContain("onRecord={completeIndoorRun}");
+    expect(gw).toContain("weightKg={weightKg}");
+    // 위쪽 일시정지와 런닝이 같이 멈추고 같이 돈다.
+    expect(gw).toContain("sessionPaused={!running}");
+    expect(gw).toContain("onSessionResume={onPauseResume}");
     expect(gw).toContain("initialSpeed={item.speed}");
     expect(gw).toContain("initialIncline={item.incline}");
   });
 
-  it("완료하면 실제 시간·입력값 기록 — 수동 속도·경사 반영, 런닝 기록은 1분 이상", () => {
+  it("완료하면 실제 시간·평균 속도·경사·칼로리 기록, 런닝 기록은 1분 이상", () => {
     const gw = read("src/features/workout-timer/guided-workout.tsx");
     expect(gw).toContain("durationMin: recordedMinutes(result.runSec)");
-    expect(gw).toContain('result.tracking === "manual" ? { speed: result.avgKmh, incline: result.incline } : {}');
+    expect(gw).toMatch(/speed: result\.avgKmh,\n\s+incline: result\.incline,/);
+    expect(gw).toContain("clientSessionId: result.clientSessionId,");
     expect(gw).toContain("if (result.runSec >= MIN_RUN_RECORD_SEC) {");
-    expect(gw).toMatch(/mode: "indoor",[\s\S]{0,450}distanceM: result.distanceM,[\s\S]{0,200}steps: result.steps,\n\s+context: null,\n\s+fromWorkout: true,/);
+    expect(gw).toMatch(/mode: "indoor",[\s\S]{0,450}distanceM: result.distanceM,[\s\S]{0,200}caloriesKcal: result.caloriesKcal,\n\s+context: null,\n\s+fromWorkout: true,/);
   });
 
   it("설정은 계정에 — 개인설정 스위치 → profiles.indoor_run_mode → 운동 모드까지 이어진다", () => {
@@ -108,21 +93,17 @@ describe("화면 연결", () => {
     expect(schema).toContain("add column if not exists step_count integer");
   });
 
-  it("패널 — 목표 달성하면 밀어서 완료 안내, 화면이 꺼지면 일시정지, 뛰는 동안 화면 꺼짐 방지, 새 판정기", () => {
+  it("패널 — 숨은 동안의 시간은 돌아와서 한 번에 세고, 닫아도 이어하기로 남는다", () => {
     const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
-    expect(panel).toContain("달성 · 아래를 밀어 완료해요");
-    expect(panel).toMatch(/document.visibilityState === "hidden" &&\s*\(phaseRef.current === "running"/);
-    expect(panel).toMatch(/wakeLock\s*\?\.request\("screen"\)/);
-    expect(panel).toContain("feedGait(");
-    expect(panel).not.toContain("runIntensityFromBounce");
+    expect(panel).toContain('if (document.visibilityState === "visible") latest.current.advance();');
+    expect(panel).toContain('if (document.visibilityState === "hidden") latest.current.save();');
+    expect(panel).toContain("목표 달성! 더 뛰어도 좋아요");
   });
 
-  it("패널은 3D 게임을 쓰지 않고, 끝나거나 떠나면 카메라·인식 모델을 놓는다", () => {
-    const panel = read("src/features/workout-timer/indoor-run-panel.tsx");
-    expect(panel).not.toMatch(/running-game|zen-scene|three/);
-    expect(panel).toContain("useEffect(() => stopCamera, [])");
-    expect(panel).toContain("landmarkerRef.current?.close()");
-    expect(panel).toMatch(/getTracks\(\)\.forEach\(\(?t\)? => t.stop\(\)\)/);
+  it("3D 는 iframe 안에만 — 앱 묶음에 three 를 끌어오지 않는다", () => {
+    for (const f of ["indoor-run-panel", "indoor-run-sheets", "treadmill-scene-view"]) {
+      expect(read(`src/features/workout-timer/${f}.tsx`)).not.toMatch(/from "(three|@react-three)|running-game|zen-scene/);
+    }
   });
 
   it("운동 앱 '오늘' 메뉴에는 런닝 버튼이 없다", () => {

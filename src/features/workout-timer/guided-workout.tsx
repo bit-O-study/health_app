@@ -98,6 +98,7 @@ import {
   holdSecondsFromReps,
   formatHold,
 } from "@/features/routine/timed-exercises";
+import { DEFAULT_WEIGHT_KG } from "@/features/routine/default-weight";
 import { SlideToConfirm } from "@/features/workout-timer/slide-to-confirm";
 import { IndoorRunPanel, type IndoorRunHandle, type IndoorRunResult } from "@/features/workout-timer/indoor-run-panel";
 import { isIndoorRunItem, MIN_RUN_RECORD_SEC, recordedMinutes } from "@/features/workout-timer/indoor-run-progress";
@@ -546,6 +547,7 @@ export function GuidedOverlay({
   postureEnabled = false,
   weightSteps = {},
   indoorRun = true,
+  weightKg = DEFAULT_WEIGHT_KG,
 }: {
   items: GuidedItem[];
   onClose: () => void;
@@ -568,8 +570,10 @@ export function GuidedOverlay({
    * 헬스장마다 스택이 달라(1kg 씩 올라가는 머신 등) 사용자가 덮어쓸 수 있다.
    */
   weightSteps?: Record<string, number>;
-  /** 개인설정: 런닝 차례를 실내 런닝 모드(카메라)로. 끄면 영상 + 밀어서 완료(2026-12-17). 기본 true. */
+  /** 개인설정: 런닝 차례를 런닝머신 기록 화면으로. 끄면 영상 + 밀어서 완료(2026-12-17). 기본 true. */
   indoorRun?: boolean;
+  /** 런닝머신 칼로리 계산용 체중(kg). */
+  weightKg?: number;
 }) {
   const router = useRouter();
   const rest = useRestTimer();
@@ -748,11 +752,12 @@ export function GuidedOverlay({
   const progress = activeProgress(rowIds, processed, index);
   // '마지막'은 배열 끝이 아니라 "앞에 남은 활성(미처리) 항목이 없을 때".
   const isLast = rowIds.filter((id) => !processed.has(id)).length === 1;
-  // 런닝 차례 + 개인설정 켬 → 운동 영상 대신 실내 런닝 모드(카메라)가 그 자리를 맡는다(2026-12-17).
+  // 런닝 차례 + 개인설정 켬 → 운동 영상 대신 런닝머신 화면(3D 풍경·속도·경사)이 그 자리를 맡는다.
   const indoorRunActive = indoorRun && !!item && item.kind !== "main" && isIndoorRunItem(item);
-  // 런닝머신 — 카메라는 영상 자리, 시간 카드는 이름·속도·경사 줄 아래 자리, 완료는 아래 '밀어서 완료'.
+  // 끝내기는 아래 '밀어서 런닝 끝내기' 하나. 쌓인 기록이 있으면 스와이프를 막고, 넘기기 전에 묻는다.
   const indoorRef = useRef<IndoorRunHandle>(null);
-  const [indoorSlot, setIndoorSlot] = useState<HTMLDivElement | null>(null);
+  const [indoorBusy, setIndoorBusy] = useState(false);
+  const [skipRunAsk, setSkipRunAsk] = useState(false);
   // 다음 차례 영상은 미리 받아 둔다.
   const isDark = useIsDark();
   const upcomingIndex = adjacentActiveIndex(rowIds, processed, index, 1);
@@ -1208,7 +1213,7 @@ export function GuidedOverlay({
   /* ── 드래그(스와이프) 네비게이션 — 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전.
    *    완료·스킵 없이 운동 사이만 이동(상태 안 바뀜). 세로 스크롤과 구분. ── */
   function onSwipeDown(e: PointerEvent<HTMLDivElement>) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (indoorBusy || (e.pointerType === "mouse" && e.button !== 0)) return;
     swipeStartRef.current = { x: e.clientX, y: e.clientY };
   }
   function onSwipeMove(e: PointerEvent<HTMLDivElement>) {
@@ -1503,33 +1508,34 @@ export function GuidedOverlay({
   function complete() {
     dispatch("done");
   }
-  /** 실내 런닝 결과 '다음 운동으로' — 뛴 만큼 운동 기록(그 항목), 1분 이상이면 런닝 기록에도 '실내' 한 줄. */
+  /** 런닝머신 끝내기 — 뛴 만큼 운동 기록(그 항목), 1분 이상이면 런닝 기록에도 '실내' 한 줄. 루틴은 그대로. */
   function completeIndoorRun(result: IndoorRunResult) {
     if (result.runSec >= MIN_RUN_RECORD_SEC) {
       void saveFinishedRun(
         {
-          clientSessionId: crypto.randomUUID(),
+          clientSessionId: result.clientSessionId,
           mode: "indoor",
           startedAt: result.startedAt,
           endedAt: result.endedAt,
-          // 카메라는 거리 0, 수동은 사용자가 입력한 평균 속도×시간으로 계산한다.
           distanceM: result.distanceM,
           avgKmh: result.avgKmh,
           incline: result.incline,
-          steps: result.steps,
+          caloriesKcal: result.caloriesKcal,
           context: null,
           fromWorkout: true,
         },
-        `런닝머신${result.tracking === "manual" ? " (수동)" : ""} ${Math.round(result.runSec / 60)}분`,
+        `런닝머신 ${Math.round(result.runSec / 60)}분`,
       ).catch(() => {});
     }
     dispatch("done", undefined, {
       durationMin: recordedMinutes(result.runSec),
-      ...(result.tracking === "manual" ? { speed: result.avgKmh, incline: result.incline } : {}),
+      speed: result.avgKmh,
+      incline: result.incline,
     });
   }
   function skip() {
-    dispatch("skipped");
+    if (indoorBusy) setSkipRunAsk(true);
+    else dispatch("skipped");
   }
 
   // 닫기 — 완료/넘기기 누르기 전엔 confirm 으로 우발적 종료 방지.
@@ -1666,7 +1672,8 @@ export function GuidedOverlay({
 
       {/* 세션 운동 시간 + 일시정지/다시 시작 + 음성 코치 — 조용한 한 줄 */}
       {elapsedLabel !== undefined ? (
-        <div className="flex flex-wrap items-center justify-center gap-2 px-4 pb-2">
+        // 런닝머신은 작은 휴대폰에서도 조작이 한 화면에 들어오게 이 줄을 접는다.
+        <div className={`flex flex-wrap items-center justify-center gap-2 px-4 pb-2 ${indoorRunActive ? "[@media(max-height:739px)]:hidden" : ""}`}>
           <VoiceToggle on={voiceOn} onToggle={toggleVoice} />
           <span className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-zinc-300">
             <Timer
@@ -1699,7 +1706,7 @@ export function GuidedOverlay({
         </div>
       ) : null}
 
-      {!lockWeightReps ? (
+      {!lockWeightReps && !indoorRunActive ? (
         <details className="mx-4 mb-2 rounded-xl bg-white/5 px-3 py-2 text-sm text-zinc-200" data-testid="workout-condition">
           <summary className="cursor-pointer py-1 font-semibold">오늘 컨디션으로 운동량 조절</summary>
           <p className="my-2 text-xs text-zinc-400">원래 계획 기준으로 남은 운동의 세트를 바꿔요.<br />완료한 세트와 무게는 유지해요.</p>
@@ -1769,12 +1776,17 @@ export function GuidedOverlay({
             {indoorRunActive ? (
               <IndoorRunPanel
                 key={item.rowId}
+                sessionPaused={!running}
+                onSessionResume={onPauseResume}
+                rowId={item.rowId}
                 durationMin={item.durationMin}
                 onRecord={completeIndoorRun}
                 initialSpeed={item.speed}
                 initialIncline={item.incline}
                 disabled={working}
-                cardSlot={indoorSlot}
+                weightKg={weightKg}
+                isLast={isLast}
+                onActiveChange={setIndoorBusy}
                 handleRef={indoorRef}
                 // 런닝머신 차례엔 운동 영상을 띄우지 않는다(2026-12-22 사용자) — 다음 운동 영상만 미리 받아 둔다.
                 idle={<NextVideoPreload src={hasCurrentVideo ? null : preloadSrc} />}
@@ -1834,7 +1846,8 @@ export function GuidedOverlay({
             {showIntro && item.kind === "main" && item.intro ? (
               <IntroCard steps={item.intro} onReady={() => markIntroSeen(item.exerciseId)} />
             ) : null}
-            {/* 이름 줄 — 왼쪽: 종류·슈퍼세트 + 이름, 오른쪽: 지금 세트 */}
+            {/* 이름 줄 — 왼쪽: 종류·슈퍼세트 + 이름, 오른쪽: 지금 세트 (런닝머신은 패널이 이름을 보인다) */}
+            {indoorRunActive ? null : (
             <div className="mt-2 flex w-full min-w-0 items-end justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1864,9 +1877,10 @@ export function GuidedOverlay({
                 </p>
               ) : null}
             </div>
+            )}
             {/* 무게/횟수 표기: 고정 끔(스크러버)이면 숨김. 워밍업·마무리는 고정 켬이면
                 설정값 칩, 고정 끔이면 아래 스크러버에서 설정(칩 숨김). 본운동(고정 켬)은 subtitle. */}
-            {editable || condEditable ? null : item.kind === "main" ? (
+            {editable || condEditable || indoorRunActive ? null : item.kind === "main" ? (
               <p className="mt-1 w-full text-sm text-zinc-400">{item.subtitle}</p>
             ) : (
               <ConditioningSettings item={item} />
@@ -1892,9 +1906,6 @@ export function GuidedOverlay({
                 })}
               </ol>
             ) : null}
-
-            {/* 런닝머신 시간 카드 자리 — 플랭크 타이머와 같은 곳(패널이 여기에 그린다). */}
-            {indoorRunActive ? <div ref={setIndoorSlot} data-testid="indoor-run-slot" className="w-full" /> : null}
 
             {/* 시간(초) 기반 운동(플랭크 등) — 카운트업. 진입 시 자동시작하지 않고 '시작'을
                 눌러야 흐른다(요청 #29). 세트마다 0부터. 목표 시간을 넘기면 브랜드색. */}
@@ -1945,7 +1956,7 @@ export function GuidedOverlay({
             ) : null}
 
             {/* 컨디셔닝 시간·속도·경사 스크러버 (고정 끔, 워밍업/마무리) */}
-            {condEditable ? (
+            {condEditable && !indoorRunActive ? (
               <CondScrubbers
                 itemId={item.itemId}
                 duration={editDuration}
@@ -2174,7 +2185,7 @@ export function GuidedOverlay({
       {/* 하단 유리 패널 — 휴식 · 넘기기/운동 완료 · 세트(밀어서 완료) / 쉬는 중엔 '휴식 끝내기' */}
       <div className="space-y-2.5 rounded-t-3xl border-t border-white/10 bg-zinc-900/80 p-4 pb-[max(env(safe-area-inset-bottom),1rem)] backdrop-blur-xl">
         {/* 휴식 시간 — 운동 화면에서 바로 조절. 쉬는 동안엔 숨긴다(지금 휴식은 위 카드의 +30초로). */}
-        {resting ? null : (
+        {resting || indoorRunActive ? null : (
         <div className="flex items-center gap-2">
           <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-500">
             <Timer aria-hidden="true" size={13} />
@@ -2204,6 +2215,7 @@ export function GuidedOverlay({
         )}
 
         {/* 넘기기 / 운동 완료 — 작게. 세트가 없는 운동(워밍업 등)은 아래 밀어서 '완료'. */}
+        {indoorRunActive ? null : (
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -2228,6 +2240,7 @@ export function GuidedOverlay({
             </button>
           ) : null}
         </div>
+        )}
 
         {/* 본운동 세트 진행 + 밀어서 세트 완료(휴식) — 세트가 여러 개일 때만 */}
         {/* 지금 세트 표시는 이름 아래(current-set)로 옮겼다 — 여기엔 되돌리기와 주 버튼만. */}
@@ -2272,10 +2285,28 @@ export function GuidedOverlay({
             </SlideToConfirm>
             )}
           </div>
+        ) : indoorRunActive ? (
+          // 런닝머신 — 밀면 기록을 보여 주는 시트가 열리고, 거기서 저장한다.
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={skip}
+              disabled={working}
+              className="h-14 w-[72px] shrink-0 rounded-full bg-white/5 text-sm font-medium text-zinc-200 transition hover:bg-white/10 disabled:opacity-50"
+            >
+              넘기기
+            </button>
+            <SlideToConfirm
+              onClick={() => indoorRef.current?.complete()}
+              disabled={working}
+              className="inline-flex h-14 min-w-0 flex-1 items-center bg-white/10 text-zinc-50"
+            >
+              런닝 끝내기
+            </SlideToConfirm>
+          </div>
         ) : (
-          // 런닝머신도 같은 '밀어서 완료' — 그때까지 쌓인 시간(또는 수동 타이머)으로 기록한다.
           <SlideToConfirm
-            onClick={indoorRunActive ? () => indoorRef.current?.complete() : complete}
+            onClick={complete}
             disabled={working}
             className="inline-flex h-14 w-full items-center bg-white/10 text-zinc-50"
           >
@@ -2291,6 +2322,19 @@ export function GuidedOverlay({
         tone="danger"
         onConfirm={confirmClose}
         onCancel={() => setCloseAsk(false)}
+      />
+      <ConfirmDialog
+        open={skipRunAsk}
+        title="런닝 넘기기"
+        message="넘기면 지금까지 달린 기록은 남지 않아요."
+        confirmLabel="넘기기"
+        tone="danger"
+        onConfirm={() => {
+          setSkipRunAsk(false);
+          indoorRef.current?.discard();
+          dispatch("skipped");
+        }}
+        onCancel={() => setSkipRunAsk(false)}
       />
       {tipsOpen && item.kind !== "main" ? (
         <TipsDialog

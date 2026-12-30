@@ -51,6 +51,16 @@ const nextConfig: NextConfig = {
         headers: securityHeaders(process.env.NODE_ENV === "production"),
       },
       {
+        // 런닝머신 캐릭터(한 개 4~11MB) — 매번 다시 받지 않게. 모델을 바꾸면 파일 이름도 바꾼다.
+        source: "/treadmill/models/:file",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        // 풍경 사진 — 이름을 바꾸지 않고 고칠 수 있게 한 달만.
+        source: "/treadmill/photo/:file",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
+      {
         source: "/manifest.webmanifest",
         headers: [
           {

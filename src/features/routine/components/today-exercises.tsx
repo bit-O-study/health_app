@@ -1,4 +1,4 @@
-import { DEFAULT_WEIGHT_KG } from "@/features/routine/default-weight";
+import { DEFAULT_WEIGHT_KG, weightOrDefault } from "@/features/routine/default-weight";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
@@ -806,6 +806,7 @@ export async function TodayExercises({
             hideVideos={hideVideos}
             showGuide={showGuide}
             indoorRun={indoorRun}
+            weightKg={weightOrDefault(weightKg)}
             lockWeightReps={lockWeightReps}
             weightSteps={weightSteps}
             postureEnabled={postureEnabled}

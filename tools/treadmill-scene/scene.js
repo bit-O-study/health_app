@@ -124,6 +124,8 @@ function sssMaterial(color, sssColor, opts = {}, k = 1) {
 /* ---------- 절차적 노이즈 지형 + 노멀 맵 ---------- */
 const PATH_Z = 46, ROAD_Z = -75;
 /* 달린 거리를 220m 로 나눈 나머지로 돌기 때문에, 땅·물·나무가 220m 마다 똑같이 이어져야 튀지 않는다. */
+/** 땅·물·숲의 가로 길이 = 주기의 6배(정점도 주기마다 80칸). 짧으면 한 바퀴 돌 때 먼 물가 끝이 사라졌다 나타난다. */
+const LAND = 1320;
 const LOOP = 220, inLoop = (x) => x - LOOP * Math.floor((x + LOOP / 2) / LOOP);
 function loopNoise(x, z, k, ox, oz, oct) { const u = inLoop(x), w = (u + LOOP / 2) / LOOP; return lerp(fbm(u * k + ox, z * k + oz, oct), fbm((u - LOOP) * k + ox, z * k + oz, oct), w); }
 const lakeD = (x, z) => Math.hypot(0.6875 * Math.sin(Math.PI * x / LOOP), (z + 12) / 52);
@@ -141,8 +143,8 @@ function heightAt(x, z, noise) {
   return h;
 }
 const terrainNormal = makeNormalTexture(256, 8, 7);
-const tNormal = terrainNormal.clone(); tNormal.needsUpdate = true; tNormal.repeat.set(800 * 86 / 220, 560 * 86 / 220);
-const terrainGeo = new THREE.PlaneGeometry(800, 560, 363, 255); terrainGeo.rotateX(-Math.PI / 2); terrainGeo.translate(0, 0, -60);
+const tNormal = terrainNormal.clone(); tNormal.needsUpdate = true; tNormal.repeat.set(LAND * 86 / 220, 560 * 86 / 220);
+const terrainGeo = new THREE.PlaneGeometry(LAND, 560, 480, 255); terrainGeo.rotateX(-Math.PI / 2); terrainGeo.translate(0, 0, -60);
 const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap: tNormal, normalScale: new THREE.Vector2(0.28, 0.28), envMapIntensity: 0.55 });
 /* 땅 사진: 정점 색(모래·풀·눈)에 사진의 결만 곱한다. 두 크기를 섞어 반복 무늬를 깬다. */
 const G = { on: { value: 0 }, tex: { value: null }, mean: { value: new THREE.Vector3(1, 1, 1) }, grass: { value: null }, gmean: { value: new THREE.Vector3(1, 1, 1) }, gk: { value: 0 } };
@@ -207,7 +209,7 @@ const treeSpots = [];
     if (z > 30 && z < 80 && rnd() < 0.55) continue;
     base.push([x, z, 0.75 + rnd() * 0.8, rnd() * 6.28, (rnd() - 0.5) * 0.14, (rnd() - 0.5) * 0.14]);
   }
-  for (const k of [-2, -1, 0, 1, 2]) for (const [x, ...o] of base) if (Math.abs(x + k * LOOP) < 390) treeSpots.push([x + k * LOOP, ...o]); }
+  for (const k of [-3, -2, -1, 0, 1, 2, 3]) for (const [x, ...o] of base) if (Math.abs(x + k * LOOP) < LAND / 2 - 8) treeSpots.push([x + k * LOOP, ...o]); }
 const TREES = treeSpots.length;
 const leafMat = sssMaterial(0x3d6b2a, 0xb8e05a, { vertexColors: true });
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 });
@@ -264,7 +266,7 @@ function placeTufts() {
     for (const q of [-1, 0, 1]) if (Math.abs(x + q * LOOP) < 190) spots.push([x + q * LOOP, z, k, c, w, y]);
   }
   const g = new THREE.PlaneGeometry(1.5, 1); g.translate(0, 0.5, 0);
-  tufts = new THREE.InstancedMesh(g, tuftMat, spots.length); tufts.frustumCulled = false;
+  tufts = new THREE.InstancedMesh(g, tuftMat, spots.length); tufts.frustumCulled = false; tufts.userData.n = spots.length;
   const m = new THREE.Matrix4(), cell = new Float32Array(spots.length), col = new THREE.Color();
   spots.forEach(([x, z, k, c, w, y], i) => { m.makeScale(k * w, k, k); m.setPosition(x, y - 0.06 * k - 0.01, z); tufts.setMatrixAt(i, m); cell[i] = Math.floor(c * 3); tufts.setColorAt(i, c > 0.72 ? col.setRGB(1.25, 0.98, 0.6) : col.setRGB(0.55 + c * 0.6, 0.62 + c * 0.45, 0.5 + c * 0.2)); });
   g.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1)); scene.add(tufts);
@@ -326,24 +328,24 @@ const LakeShader = {
       #include <fog_fragment>
     }`
 };
-const lakeGeo = new THREE.PlaneGeometry(800, 130);
+const lakeGeo = new THREE.PlaneGeometry(LAND, 130);
 const reflector = new Reflector(lakeGeo, { color: 0xcfd8dc, clipBias: 0.003, textureWidth: Math.round(innerWidth * pixelRatio * 0.5), textureHeight: Math.round(innerHeight * pixelRatio * 0.5), shader: LakeShader });
 reflector.rotation.x = -Math.PI / 2;
 reflector.position.z = -12;
 reflector.material.fog = true;
 const RU = reflector.material.uniforms;
 RU.tNormal.value = waterNormal; RU.uSunDir.value.copy(sunDir);
-const plainWaterNormal = waterNormal.clone(); plainWaterNormal.needsUpdate = true; plainWaterNormal.repeat.set(800 * 10 / 220, 6);
+const plainWaterNormal = waterNormal.clone(); plainWaterNormal.needsUpdate = true; plainWaterNormal.repeat.set(LAND * 10 / 220, 6);
 const plainWater = new THREE.Mesh(lakeGeo, new THREE.MeshStandardMaterial({ color: 0x123b4c, roughness: 0.22, metalness: 0, normalMap: plainWaterNormal, normalScale: new THREE.Vector2(0.18, 0.18) }));
-const SHORE = { uShoreK: { value: 0 }, uShoreCol: { value: new THREE.Color(0x202418) } };
+const SHORE = { uShoreK: { value: 0 }, uShoreS: { value: 1 }, uShoreCol: { value: new THREE.Color(0x202418) } };
 plainWater.material.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, SHORE);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLakeW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLakeW = (modelMatrix * vec4(position, 1.0)).xyz;');
   // 비친 시선이 건너편 물가(z=-66)의 숲 높이 아래에 닿으면 숲 색, 위면 하늘 그대로.
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLakeW; uniform float uShoreK; uniform vec3 uShoreCol;').replace('#include <opaque_fragment>', `
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLakeW; uniform float uShoreK; uniform float uShoreS; uniform vec3 uShoreCol;').replace('#include <opaque_fragment>', `
     { vec3 R = normalize(vLakeW - cameraPosition); vec2 wb = normal.xy * 0.22; R = vec3(R.x + wb.x, -R.y + abs(wb.y) * 0.3, R.z);
       if (uShoreK > 0.0 && R.z < -0.02) { float tt = (-66.0 - vLakeW.z) / R.z, hx = (vLakeW.x + R.x * tt) * 6.2831853 / 220.0, hy = R.y * tt;
-        float H = 8.0 + 2.2 * sin(hx * 7.0) + 1.8 * sin(hx * 17.0 + 1.3) + 1.4 * sin(hx * 41.0 + 0.4) + 0.8 * sin(hx * 83.0);
+        float H = 8.0 + 2.2 * sin(hx * 7.0) + 1.8 * sin(hx * 17.0 + 1.3) + uShoreS * (1.4 * sin(hx * 41.0 + 0.4) + 0.8 * sin(hx * 83.0)) + (1.0 - uShoreS) * 2.4 * sqrt(abs(sin(hx * 19.0 + 0.4)));
         outgoingLight = mix(outgoingLight, uShoreCol, step(0.0, tt) * smoothstep(H + 1.2, H - 1.6, hy) * uShoreK); } }
     #include <opaque_fragment>`);
 };
@@ -412,8 +414,8 @@ async function loadPhoto(key) {
     { const k = skyU.uTint.value; fogColor.setRGB(hz[0] * P.gain * k.r, hz[1] * P.gain * k.g, hz[2] * P.gain * k.b); } scene.fog.color.copy(fogColor);
     G.tex.value = ground; G.mean.value.fromArray(meanOf(ground.image)); G.grass.value = grass; if (grass) G.gmean.value.fromArray(meanOf(grass.image)); G.gk.value = P.ground === 'snow' || !grass ? 0 : 1; G.on.value = 1;
     tuftMat.map = tuft || null; tuftMat.color.set(P.tuft || 0).multiplyScalar(1.5 / Math.max(0.4, P.exp)); tuftMat.needsUpdate = true; if (!tufts) placeTufts();
-    fill.intensity = P.fill || 0.7; { const m = plainWater.material; m.roughness = P.lake ? P.lake[0] : 0.22; m.envMapIntensity = P.lake ? P.lake[1] : 1; SHORE.uShoreK.value = P.shoreK ?? 0.6; SHORE.uShoreCol.value.set(P.shore); skyU.uSoft.value = key === 'night' ? 0.012 : 0; } grade.uniforms.uWarm.value = key === 'snow' ? 0 : 1; if (key === 'snow') RU.uSunColor.value.setScalar(0.03);
-    normal.repeat.set(800 * 62 / 220, 560 * 62 / 220); terrainMat.normalMap = normal; terrainMat.normalScale.set(0.9, 0.9);
+    fill.intensity = P.fill || 0.7; { const m = plainWater.material; m.roughness = P.lake ? P.lake[0] : 0.22; m.envMapIntensity = P.lake ? P.lake[1] : 1; SHORE.uShoreK.value = P.shoreK ?? 0.6; SHORE.uShoreCol.value.set(P.shore); SHORE.uShoreS.value = /fir/.test(P.tree) ? 1 : 0.15; skyU.uSoft.value = key === 'night' ? 0.012 : 0; } grade.uniforms.uWarm.value = key === 'snow' ? 0 : 1; if (key === 'snow') RU.uSunColor.value.setScalar(0.03);
+    normal.repeat.set(LAND * 62 / 220, 560 * 62 / 220); terrainMat.normalMap = normal; terrainMat.normalScale.set(0.9, 0.9);
     billMat.map = tree; billMat.color.set(P.tint).multiplyScalar(1 / Math.max(0.4, P.exp)); billMat.needsUpdate = true; placeBills(P.aspect, P.h);
     envPhotoScene.userData.ground.material.color.copy(PAL.dirt).multiplyScalar(0.35 * P.gain);
     if (envRT) envRT.dispose(); envRT = pmrem.fromScene(envPhotoScene, 0, 0.1, 100); envMap = envRT.texture;
@@ -497,9 +499,9 @@ const grade = new ShaderPass({
     vec3 smoothEdge() {
       vec3 m = texture2D(tDiffuse, vUv).rgb; float M = dot(m, LU), a = dot(tap(vec2(-1.0, -1.0)), LU), b = dot(tap(vec2(1.0, -1.0)), LU), c = dot(tap(vec2(-1.0, 1.0)), LU), d = dot(tap(vec2(1.0, 1.0)), LU);
       float lo = min(M, min(min(a, b), min(c, d))), hi = max(M, max(max(a, b), max(c, d)));
-      if (hi - lo < max(0.04, hi * 0.12)) return m;
+      if (hi - lo < max(0.06, hi * 0.25)) return m;
       vec2 dir = vec2(-((a + b) - (c + d)), (a + c) - (b + d));
-      dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -8.0, 8.0);
+      dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -4.0, 4.0);
       vec3 A = 0.5 * (tap(dir * -0.16667) + tap(dir * 0.16667)), B = A * 0.5 + 0.25 * (tap(dir * -0.5) + tap(dir * 0.5)); float lb = dot(B, LU);
       return lb < lo || lb > hi ? A : B;
     }
@@ -575,7 +577,7 @@ const on = { noise: true, normal: true, hdri: true, lake: true, reflect: true, s
 let noiseBuilt = null;
 function apply() {
   if (noiseBuilt !== on.noise) { buildTerrain(on.noise); placeTrees(on.noise); noiseBuilt = on.noise; }
-  leaves.visible = trunks.visible = !photo; if (bills) bills.visible = !!photo; if (tufts) tufts.visible = !!photo && !!photo.got[5] && G.gk.value > 0 && on.particles;
+  leaves.visible = trunks.visible = !photo; if (bills) bills.visible = !!photo; if (tufts) tufts.count = tier < 2 ? tufts.userData.n : Math.min(tufts.userData.n, 4500), tufts.visible = !!photo && !!photo.got[5] && G.gk.value > 0 && on.particles;
   terrainMat.normalMap = !on.normal ? null : photo ? photo.got[2] : tNormal; terrainMat.needsUpdate = true;
   plainWater.material.normalMap = on.normal ? plainWaterNormal : null; plainWater.material.needsUpdate = true;
   RU.uNormalAmt.value = on.normal ? waterNormalBase : 0;

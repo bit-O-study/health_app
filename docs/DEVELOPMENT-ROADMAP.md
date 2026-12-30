@@ -5,6 +5,11 @@
   - [완료] 드래그·설정·기준 복귀 시 반복 부위의 일차 이동 및 빈 운동 칸 보존, 중복 드래그 차단. day-sync-plan·day-index-remap·today-arm-routine 23건 통과
   - [완료] main 7885478f 기반 격리 검증. corepack pnpm test:unit 4475 통과·1 스킵, 대상 ESLint·lint:gate·tsc --noEmit 통과
   - [대기] test:schema DB 설정 부재로 119건 스킵. 전체 lint 기존 guided-workout.tsx:652 오류 1건. http://127.0.0.1:3187 mobile-chromium test:e2e --max-failures=1 계정 준비 시 NEXT_PUBLIC_SUPABASE_URL 미설정으로 중단(1 실패·1 스킵·503 미실행). 검증 제약 안내 후 팔 루틴 한정 배포 승인 받음
+  - [진행중] 하단 7일 드래그 시작일 유지 배포 전 검증 및 운영 화면 왕복
+    - [완료] 오늘 기준 카드·운동 순서를 기존 시작일에 맞춰 저장하고 연속 드래그의 일차 초기화 제거. upcoming-day-anchor.test.ts 수정 전 7건 실패 → 7건 통과, 격리 Chrome 및 임시 PostgreSQL에서 2일차 시작 23행 2회 왕복 일치
+    - [완료] da35cec4 기준 대상 Vitest 4파일 30건 및 전체 test:unit 4482건 통과·1건 스킵, 변경 파일 ESLint·lint:gate·tsc --noEmit 통과
+    - [완료] 아래 검증 제약 안내 후 일차 고정 수정 한정 배포 및 운영 계정 검증 승인 받음
+    - [대기] test:schema DB 설정 부재로 119건 스킵. 전체 lint 기존 guided-workout.tsx:652 오류 1건. http://127.0.0.1:3187 mobile-chromium test:e2e --max-failures=1 계정 준비에서 NEXT_PUBLIC_SUPABASE_URL 미설정(1 실패·1 스킵·503 미실행)
   - [대기] 배포 후 기기 확인
 
 - [진행중] 헬쑤 웹 주소 Google 검색 노출

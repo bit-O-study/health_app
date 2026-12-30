@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { planDayIndexRemap } from "@/features/routine/data";
 
 // "다가오는 7일" 드래그 순열에 맞춰 본운동 day_index 를 재매핑하는 순수 함수.
-// order[newPos] = 원래 day_index. 저장 시 start_date=오늘 → day_index == 화면 위치.
+// order[새 day_index] = 원래 day_index. 루틴 1일차부터 정렬된 배열을 받는다.
 
 const IDENTITY = [0, 1, 2, 3, 4, 5, 6];
 

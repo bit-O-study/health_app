@@ -895,9 +895,7 @@ export function focusToDaysMap(slots: DaySlot[]): Map<FocusKey, number[]> {
 /**
  * "다가오는 7일" 드래그 순열에 맞춰 본운동의 day_index 를 다시 매긴다(순수 함수).
  *
- * `order[newPos] = 원래 day_index` — 즉 새 화면 위치 newPos 의 카드가 원래 몇 일차에서
- * 왔는지. 저장 시 start_date 가 오늘로 리셋돼 (day_index == 화면 위치) 가 되므로, 원래
- * day_index `order[newPos]` 의 운동들은 day_index `newPos` 로 옮겨야 한다.
+ * `order[새 day_index] = 원래 day_index`. 호출부에서 화면 순서를 루틴 일차 순서로 변환한다.
  *
  * 부위(focus)가 같은 두 일차를 바꿔도 운동이 카드를 "따라" 이동하게 하는 핵심. 부위
  * 배열만으로는 어느 운동을 어디로 옮길지 복원할 수 없어 클라이언트가 순열을 보낸다.

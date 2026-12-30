@@ -42,22 +42,15 @@ export function UpcomingSevenDaysGrid({
   // 순서 변경은 '편집하기' 모드에서만 — 본운동·컨디셔닝과 같은 편집 스코프를 공유.
   const { editMode } = useTodayEdit();
   const [blocks, setBlocks] = useState<DayBlockId[][]>(initialBlocks);
-  // 각 화면 위치가 원래 어느 day_index 에서 왔는지(부위 배열만으로는 복원 못 하므로
-  // 별도로 추적). 드래그 시 blocks 와 똑같이 splice 해 함께 움직이고, 드롭 때 서버로
-  // 보내 본운동 day_index 를 카드와 함께 옮긴다.
-  const [order, setOrder] = useState<number[]>(initialDayIndexes);
 
   // 루틴이 바뀌면(예: '오늘부터 다시 시작', 루틴 변경) 부모가 새 initialBlocks/일차를
   // 내려준다. useState 초기값은 최초 1회만 반영되므로, prop 이 바뀌면 로컬 state 를
   // 동기화해 하단 7일 그리드가 서버 데이터와 어긋나지 않게 한다. (React 권장 패턴)
-  // 부위가 같은 두 일차를 바꾸면 initialBlocks 는 그대로여도 initialDayIndexes 는
-  // 바뀌므로(저장 후 0~6 정규화) 키에 둘 다 포함해 order 도 확실히 리셋한다.
   const initialKey = JSON.stringify([initialBlocks, initialDayIndexes]);
   const [seenKey, setSeenKey] = useState(initialKey);
   if (seenKey !== initialKey) {
     setSeenKey(initialKey);
     setBlocks(initialBlocks);
-    setOrder(initialDayIndexes);
   }
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -129,7 +122,6 @@ export function UpcomingSevenDaysGrid({
     const from = draggedIndex;
     const to = hoverIndex;
     const snapshot = blocks;
-    const orderSnapshot = order;
 
     setDraggedIndex(null);
     setHoverIndex(null);
@@ -140,8 +132,8 @@ export function UpcomingSevenDaysGrid({
     const next = [...snapshot];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
-    // 순열도 똑같이 splice — nextOrder[newPos] = 원래 day_index.
-    const nextOrder = [...orderSnapshot];
+    // 시작일이 유지되므로 매 드래그의 기준은 각 날짜에 고정된 일차다.
+    const nextOrder = [...initialDayIndexes];
     const [movedIdx] = nextOrder.splice(from, 1);
     nextOrder.splice(to, 0, movedIdx);
     tryVibrate(10);
@@ -154,27 +146,21 @@ export function UpcomingSevenDaysGrid({
     }
 
     setBlocks(next);
-    setOrder(nextOrder);
-    runReorder(next, nextOrder, snapshot, orderSnapshot);
+    runReorder(next, nextOrder, snapshot);
   }
 
   function runReorder(
     next: DayBlockId[][],
     nextOrder: number[],
     snapshot: DayBlockId[][],
-    orderSnapshot: number[],
   ) {
     start(async () => {
       const res = await reorderUpcomingSevenDaysAction(next, nextOrder);
       if (res.ok) {
-        // 저장 후 서버는 start_date=오늘 + day_index 를 화면 위치로 정규화한다 →
-        // 로컬 순열도 항등(0~6)으로 리셋해 다음 드래그가 올바른 기준에서 계산되게.
-        setOrder(next.map((_, i) => i));
         router.refresh();
       } else {
         setErr(res.error);
         setBlocks(snapshot);
-        setOrder(orderSnapshot);
       }
     });
   }

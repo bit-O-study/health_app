@@ -282,12 +282,8 @@ async function fillMissingFocusesAction(
 }
 
 /**
- *"다가오는 7일" 카드를 드래그로 재배열한 결과를 그대로 루틴으로 저장.
- * - splits/variantId 를 커스텀으로 전환하고 customWeek = 전달된 7일치 부위 배열
- * - start_date 를 오늘로 재설정 → 변경된 첫째 칸이 곧"오늘"이 됨
- * - `order` 가 오면(order[newPos]=원래 day_index) 본운동의 day_index 도 카드를 따라
- *   옮긴다 → 같은 부위(예: 하체)가 여러 일차에 있어도, 1일차 운동을 0일차로 끌면
- *   그 운동들이 오늘 화면에 뜬다. (부위 배열만으로는 복원 불가해 순열을 함께 받음)
+ * "다가오는 7일"의 오늘부터 시작하는 카드와 원래 일차를 함께 루틴 1일차 순으로 저장한다.
+ * 시작일은 유지한다. 같은 부위가 반복돼도 운동은 카드를 따라간다.
  * - 오늘 이후의 daily_plan / daily_conditioning 오버라이드는 새 루틴과 맞지 않을 수 있어 정리
  */
 export async function reorderUpcomingSevenDaysAction(
@@ -312,7 +308,15 @@ export async function reorderUpcomingSevenDaysAction(
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "로그인이 필요합니다." };
 
+  const routine = await getUserRoutine();
+  if (!routine) return { ok: false, error: "루틴을 다시 불러와 주세요." };
   const today = seoulYmd();
+  const offset = routineDayOffset(routine.startDate, today);
+  // 오늘이 2일차라면 화면 마지막 카드가 루틴 1일차다.
+  const toCycle = <T>(items: T[]) =>
+    items.slice(7 - offset).concat(items.slice(0, 7 - offset));
+  const customWeek = toCycle(blocks);
+  const dayOrder = Array.isArray(order) ? toCycle(order) : undefined;
 
   const { data: savedRoutine, error } = await supabase
     .from("user_routines")
@@ -321,8 +325,7 @@ export async function reorderUpcomingSevenDaysAction(
         user_id: user.id,
         splits: CUSTOM_SPLITS,
         variant_id: CUSTOM_VARIANT_ID,
-        custom_week: blocks,
-        start_date: today,
+        custom_week: customWeek,
         rest_date: null,
         override_date: null,
         override_block: null,
@@ -353,8 +356,8 @@ export async function reorderUpcomingSevenDaysAction(
     (savedRoutine as { updated_at: string }).updated_at,
     CUSTOM_SPLITS,
     CUSTOM_VARIANT_ID,
-    blocks,
-    { dayOrder: Array.isArray(order) ? order : undefined },
+    customWeek,
+    { dayOrder },
   );
   if (!synced.ok) return synced;
 

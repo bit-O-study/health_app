@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/page-header";
 import { getUserProfile } from "@/features/profile/data-access";
 import { LightModeToggle } from "@/features/profile/components/light-mode-toggle";
 import { VideoPrefToggle } from "@/features/profile/components/video-pref-toggle";
+import { CompanionPicker } from "@/features/profile/components/companion-picker";
 import { PrefToggle } from "@/features/profile/components/pref-toggle";
 import { RestDefaultPicker } from "@/features/profile/components/rest-default-picker";
 import { RestSoundPicker } from "@/features/profile/components/rest-sound-picker";
@@ -40,6 +41,7 @@ export default async function PersonalSettingsPage() {
               title="런닝머신은 기록 화면으로"
               icon="run"
             />
+            <CompanionPicker />
           </div>
         </section>
 

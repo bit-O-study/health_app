@@ -1,15 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { CompanionKey } from "./companion";
 import { sceneryForDistance, type SceneryKey } from "./indoor-run-session";
 
-/** 같이 뛰는 친구 — 키는 장면(tools/treadmill-scene/scene.js)의 AVATARS 와 같다. */
-export const COMPANIONS = [
-  { key: "Mina", name: "미나" },
-  { key: "Avatar", name: "하루" },
-  { key: "Sera", name: "세라" },
-] as const;
-export type CompanionKey = (typeof COMPANIONS)[number]["key"];
 export type SceneView = "fp" | "tp";
 
 type SceneApi = {

@@ -622,7 +622,7 @@ const vrmLoader = new GLTFLoader();
 const LICENSES = ["https://vrm.dev/licenses/1.0/", "https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md"];
 vrmLoader.register((p) => new VRMLoaderPlugin(p, { metaPlugin: new VRMMetaLoaderPlugin(p, { acceptLicenseUrls: LICENSES }) }));
 /* 출처·이용 조건은 tools/treadmill-scene/README.md. VRM 은 glb 와 같은 형식이라 확장자만 glb. */
-const AVATARS = { Avatar: "models/haru.glb", Sera: "models/sera.glb", Mina: "models/mina3.glb" };
+const AVATARS = { Avatar: "models/haru.glb", Sera: "models/sera.glb", Mina: "models/mina4.glb" };
 function loadAvatar(key = "Avatar") {
   if (chars[key] && chars[key].loading) return;
   chars[key] = { loading: true, root: new THREE.Group() };
@@ -651,6 +651,7 @@ function loadAvatar(key = "Avatar") {
       blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; holder.add(blob); holder.userData.blob = blob;
       holder.userData.feet = [0, 1].map(() => { const f = new THREE.Mesh(blob.geometry, blob.material.clone()); f.rotation.x = -Math.PI / 2; f.scale.set(0.26, 0.44, 1); f.renderOrder = 2; holder.add(f); return f; }); }
     scene.add(holder);
+    if (key === 'Mina') dressMina(vrm);
     const B = (n) => vrm.humanoid.getNormalizedBoneNode(n);
     if (key !== "Avatar") vrm.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (!m || !m.isMToonMaterial || !m.userData.base) continue;
       const hair = /HAIR/i.test(m.name); m.parametricRimColorFactor.setRGB(0.45, 0.3, 0.2); m.rimLightingMixFactor = hair ? 0.3 : 0.35; m.outlineLightingMixFactor = 0.3;
@@ -673,6 +674,60 @@ function loadAvatar(key = "Avatar") {
     for (const k2 in chars) chars[k2].root.visible = false;
     hero = chars[key]; hero.root.visible = true; tell('char', { key });
   }, undefined, () => { delete chars[key]; if (current === key) current = null; tell('charError', { key }); });
+}
+/* ---------- 미나: 머리카락 결 반사, 표정, 눈길, 찰랑이는 머리 ---------- */
+function dressMina(vrm) {
+  vrm.scene.traverse((o) => { if (!o.isMesh || !/Strand|Hair/.test(o.material.name)) return; const m = o.material; m.alphaToCoverage = true;
+    if (m.name !== 'Strand') return;
+    // 머리카락은 가닥 방향으로 길게 빛난다.
+    o.material = new THREE.MeshPhysicalMaterial({ name: 'Strand', map: m.map, roughness: 0.46, metalness: 0, alphaTest: 0.32, alphaToCoverage: true, side: THREE.DoubleSide, anisotropy: 0.8, specularIntensity: 0.55, envMapIntensity: 0.55 }); m.dispose(); });
+}
+const near = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+/** 불규칙한 눈 깜빡임, 숨에 맞춰 벌어지는 입, 가끔 이쪽을 보고 웃기. */
+function faceLife(h, em, cheerW, dt) {
+  const F = h.face ??= { t: 0, blinkAt: 1.5, blink: -1, lookAt: 5, look: 0, lookW: 0, sx: 0, sy: 0, sacAt: 1, ex: 0, ey: 0, smile: 0.3, yaw: 0 };
+  F.t += dt;
+  if (F.t > F.blinkAt) { F.blink = 0; F.blinkAt = F.t + (Math.random() < 0.15 ? 0.32 : 2 + Math.random() * 3.6); }
+  let bl = 0; if (F.blink >= 0) { const was = F.blink; F.blink += dt / 0.2; bl = F.blink < 0.35 ? F.blink / 0.35 : Math.max(0, 1 - (F.blink - 0.35) / 0.65); if (was < 0.35 && F.blink >= 0.35) { bl = 1; F.blink = Math.min(F.blink, 0.5); }   // 느린 화면에서도 한 번은 꼭 감긴다
+    if (F.blink >= 1) F.blink = -1; }
+  if (F.t > F.lookAt) { F.look = F.t + 1.8 + Math.random() * 1.2; F.lookAt = F.look + 8 + Math.random() * 8; }
+  const looking = F.t < F.look; F.lookW = near(F.lookW, looking ? 1 : 0, looking ? 5 : 3.5, dt);
+  if (F.t > F.sacAt) { F.sx = (Math.random() - 0.5) * 0.2; F.sy = (Math.random() - 0.5) * 0.09; F.sacAt = F.t + 0.7 + Math.random() * 2; }
+  F.smile = near(F.smile, Math.max(looking ? 0.95 : 0.42 + 0.12 * Math.sin(F.t * 0.37), cheerW), 4, dt);
+  const effort = smooth(1.8, 4.5, speed) * (1 - h.idle), breath = 0.5 + 0.5 * Math.sin(F.t * Math.PI * 2 * lerp(0.28, 0.72, effort));
+  em.setValue('happy', F.smile); em.setValue('relaxed', 0.8 * (1 - cheerW)); em.setValue('ih', (0.12 + breath * lerp(0.12, 0.6, effort)) * (1 - 0.4 * F.smile)); em.setValue('aa', cheerW * 0.55);
+  em.setValue('surprised', Math.max(cheerW * 0.6, 0.05 + 0.05 * Math.sin(F.t * 0.61 + 1) + F.lookW * 0.18)); em.setValue('blink', Math.min(1, bl) * (1 - 0.6 * cheerW));
+}
+const hv = new THREE.Vector3(), hq = new THREE.Quaternion(), UPY = new THREE.Vector3(0, 1, 0), AXX = new THREE.Vector3(1, 0, 0);
+function turnHead(h, dt) {
+  const F = h.face, B = h.B; hv.copy(camera.position); h.root.updateWorldMatrix(true, false); h.root.worldToLocal(hv);
+  const far = view === 'fp' ? 1.35 : 1;   // 뒤에서 볼 땐 어깨 너머로 더 돌아본다
+  const want = Math.max(-1.25, Math.min(1.25, Math.atan2(hv.x, hv.z))) * far * F.lookW; F.yaw = near(F.yaw, want, 7, dt);
+  for (const [n, k] of [['upperChest', 0.12], ['neck', 0.3], ['head', 0.38]]) { const b = B(n); if (b) b.quaternion.premultiply(hq.setFromAxisAngle(UPY, F.yaw * k)); }
+  F.ex = near(F.ex, F.sx * (1 - F.lookW) + F.yaw * 0.2, 28, dt); F.ey = near(F.ey, F.sy * (1 - F.lookW), 28, dt);
+  for (const n of ['leftEye', 'rightEye']) { const b = B(n); if (b) b.quaternion.setFromAxisAngle(UPY, Math.max(-0.4, Math.min(0.4, F.ex))).multiply(hq.setFromAxisAngle(AXX, F.ey)); }
+}
+/* 묶은 머리·옆머리: 끝에 추를 단 줄처럼 관성으로 흔들고, 달리는 만큼 바람에 눕힌다. */
+const sA = new THREE.Vector3(), sB = new THREE.Vector3(), sQ = new THREE.Quaternion();
+// 뼈, 늘어진 방향, 길이, 바람, 목 앞으로 못 오게, 최대 각도(라디안), 감쇠
+const SWAY = [['MinaPony', [0.03, -0.94, -0.33], 0.2, 1, -0.16, 0, 3.2], ['MinaLock0', [0, -1, 0], 0.1, 0.45, null, 0.6, 7], ['MinaLock1', [0, -1, 0], 0.1, 0.45, null, 0.6, 7]];
+function swayHair(h, dt) {
+  h.sway ??= SWAY.map(([n, d, len, wind, back, max, damp]) => ({ max, damp, b: h.vrm.scene.getObjectByName(n), d: new THREE.Vector3(...d).normalize(), len, wind, back, p: null, v: new THREE.Vector3() }));
+  h.root.updateMatrixWorld(true); const air = 1.1 * speed * (1 - h.idle);
+  for (const o of h.sway) {
+    if (!o.b) continue;
+    h.root.worldToLocal(o.b.getWorldPosition(sA)); o.b.parent.getWorldQuaternion(sQ).premultiply(hq.copy(h.root.quaternion).invert());
+    const rest = sB.copy(o.d).applyQuaternion(sQ); if (!o.p) o.p = sA.clone().addScaledVector(rest, o.len);
+    const st = Math.min(dt, 0.05), n = Math.max(1, Math.ceil(st / 0.009)), e = st / n;
+    for (let i = 0; i < n && e > 0; i++) {
+      o.v.y -= 9.8 * e; o.v.z -= air * o.wind * 0.9 * e;
+      hv.copy(sA).addScaledVector(rest, o.len).sub(o.p); o.v.addScaledVector(hv, 38 * e); o.v.multiplyScalar(Math.exp(-o.damp * e));
+      hv.copy(o.p); o.p.addScaledVector(o.v, e); o.p.sub(sA).setLength(o.len); if (o.back != null) { o.p.z = Math.min(o.p.z, o.back * o.len); o.p.setLength(o.len); }
+      if (o.max && o.p.angleTo(rest) > o.max) { o.p.addScaledVector(rest, -o.p.dot(rest)).setLength(o.len * Math.sin(o.max)).addScaledVector(rest, o.len * Math.cos(o.max)); }
+      o.p.add(sA); o.v.copy(o.p).sub(hv).divideScalar(e);
+    }
+    hv.copy(o.p).sub(sA).normalize().applyQuaternion(sQ.invert()); o.b.quaternion.setFromUnitVectors(o.d, hv); o.b.updateMatrixWorld(true);
+  }
 }
 function poseAvatar(h, cheerW, dt) {
   h.idle = (h.idle || 0) + ((running ? 0 : 1) - (h.idle || 0)) * Math.min(1, dt * 6 + (running ? 0 : 0.02));
@@ -719,11 +774,14 @@ function poseAvatar(h, cheerW, dt) {
     const th = B(side + "ThumbMetacarpal"); if (th) th.rotation.set(0, -sg * (0.5 - 0.8 * (side === "right" ? cheerW : 0)), 0);
   }
   const em = h.vrm.expressionManager;
-  if (em) { em.setValue("happy", 0.3 + cheerW * 0.7); em.setValue("aa", cheerW * 0.3); const bl = (performance.now() % 3800) < 140 ? 1 : 0; em.setValue("blink", bl * (1 - cheerW)); }
+  if (em && h === chars.Mina) faceLife(h, em, cheerW, dt);
+  else if (em) { em.setValue("happy", 0.3 + cheerW * 0.7); em.setValue("aa", cheerW * 0.3); const bl = (performance.now() % 3800) < 140 ? 1 : 0; em.setValue("blink", bl * (1 - cheerW)); }
   if (MO) motionPose(h, cheerW, dt);
+  if (h.face) turnHead(h, dt);
   if (h.vrm0) { const nb = h.vrm.humanoid.normalizedHumanBones; for (const k in nb) { const r = nb[k].node.rotation; r.x = -r.x; r.z = -r.z; } }
   h.vrm.update(dt);
   if (MO || h !== chars.Avatar) groundAvatar(h, dt);
+  if (h === chars.Mina) swayHair(h, dt);
   footShadows(h);
   if (h.vrm0) { const nb = h.vrm.humanoid.normalizedHumanBones; for (const k in nb) { const r = nb[k].node.rotation; r.x = -r.x; r.z = -r.z; } }
 }

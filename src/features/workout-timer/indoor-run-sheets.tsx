@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useBackClose } from "@/lib/platform/use-back-close";
 import { clockLabel, MIN_RUN_RECORD_SEC } from "./indoor-run-progress";
@@ -14,7 +15,7 @@ import {
   type RunTotals,
   type SettingKind,
 } from "./indoor-run-session";
-import { COMPANIONS, type CompanionKey } from "./treadmill-scene-view";
+import { COMPANIONS, type CompanionKey } from "./companion";
 
 const MAIN = "h-14 w-full rounded-full bg-brand text-base font-bold text-zinc-950 disabled:opacity-40";
 const SUB = "h-14 w-full rounded-full bg-white/10 text-base font-semibold text-zinc-50";
@@ -201,8 +202,12 @@ export function CompanionSheet({ value, onPick, onClose }: {
           type="button"
           aria-pressed={c.key === value}
           onClick={() => onPick(c.key)}
-          className={`h-14 w-full rounded-2xl border px-5 text-left text-base font-semibold ${c.key === value ? "border-brand text-brand" : "border-white/20"}`}
+          className={`flex h-14 w-full items-center gap-3 rounded-2xl border px-2 text-left text-base font-semibold ${c.key === value ? "border-brand text-brand" : "border-white/20"}`}
         >
+          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-zinc-700 text-zinc-200">
+            <span aria-hidden="true">{c.name[0]}</span>
+            <Image src={c.portrait} alt="" fill unoptimized sizes="40px" className="object-cover text-transparent" />
+          </span>
           {c.name}
         </button>
       ))}

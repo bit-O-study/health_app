@@ -1,6 +1,6 @@
 런닝머신 3D 화면에 쓰인 저작물
 
-== Microsoft Rocketbox (models/mina3.glb, models/motion2.json) ==
+== Microsoft Rocketbox (models/mina4.glb, models/motion2.json) ==
 
 MIT License
 

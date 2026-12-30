@@ -18,7 +18,7 @@
 |---|---|---|---|
 | `haru.glb` | 하루 | pixiv `VRM1_Constraint_Twist_Sample` | 상업 사용·수정·재배포 허용, 표기 불필요 |
 | `sera.glb` | 세라 | VRoid 샘플 Vita 의 옷을 러닝복으로 다시 칠함 | CC0 |
-| `mina3.glb` | 미나 | Microsoft Rocketbox `Sports_Female_02` (뼈대·재질만 변환) | MIT — 고지문 필수(`public/treadmill/LICENSES.txt`) |
+| `mina4.glb` | 미나 | Microsoft Rocketbox `Sports_Female_02` (뼈대·재질만 변환) | MIT — 고지문 필수(`public/treadmill/LICENSES.txt`) |
 
 시안에 있던 '준'(VRoid AvatarSample_C)은 meta 의 라이선스가 `Other` 이고 조건 주소가 비어 있어 넣지 않았다.
 모델을 바꾸면 파일 이름도 바꾼다(브라우저가 1년 동안 저장해 둔다).
@@ -41,3 +41,9 @@
 
 달리기·걷기·숨쉬기 동작(`models/motion2.json`)은 Microsoft Rocketbox 의 `f_run_neutral`·`f_run_fast_01`·`f_walk_neutral`·`f_idle_breathe_01`(MIT)을 `mina/mocap.js` 로 옮긴 것.
 땅·물·나무는 가로 220m 마다 똑같이 이어진다(장면이 거리를 220 으로 나눈 나머지로 돈다). 가로로 놓는 것은 이 주기를 지켜야 한다.
+
+### 미나(`models/mina4.glb`)
+
+`mina/conv.mjs` 가 Rocketbox `Sports_Female_02` 를 VRM 으로 옮기면서 `mina/hair.js` 로 머리카락을 심는다.
+가닥 그림은 코드로 그린 것이라 따로 이용 조건이 없다. 가닥은 두피 그림이 머리카락인 곳에만 자라고, 가르마에서 귀 뒤로 넘어간다.
+`MinaPony`·`MinaLock0/1` 뼈는 `scene.js` 의 `swayHair` 가 흔든다. 표정은 `faceLife`, 고개·눈길은 `turnHead`.

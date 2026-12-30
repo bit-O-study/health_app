@@ -62,7 +62,7 @@ describe("3D 풍경 파일", () => {
     const models = [...scene.matchAll(/"(models\/[^"]+)"/g)].map((m) => m[1]);
     expect(models).toHaveLength(3);
     for (const m of models) expect(existsSync(`public/treadmill/${m}`)).toBe(true);
-    const keys = [...view.matchAll(/\{ key: "(\w+)", name/g)].map((m) => m[1]);
+    const keys = [...read("src/features/workout-timer/companion.ts").matchAll(/\{ key: "(\w+)", name/g)].map((m) => m[1]);
     for (const k of keys) expect(scene).toMatch(new RegExp(`\\b${k}: "models/`));
     expect(keys).toHaveLength(3);
   });

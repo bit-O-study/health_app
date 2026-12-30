@@ -29,6 +29,17 @@ test("개인설정 페이지가 에러 없이 뜨고 토글이 동작한다", as
   await expect(guideSwitch).toHaveAttribute("aria-checked", "false");
 });
 
+test("런닝머신 캐릭터를 고르면 새로 열어도 남아 있다", async ({ page }) => {
+  test.skip(!hasDb, "needs .env.test.local DB creds");
+  await createOnboardedAccount(page);
+  await page.goto("/settings/personal", { waitUntil: "load" });
+  await expect(page.getByRole("radio", { name: "미나" })).toBeChecked();
+  await page.getByText("세라", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "세라" })).toBeChecked();
+  await page.reload({ waitUntil: "load" });
+  await expect(page.getByRole("radio", { name: "세라" })).toBeChecked();
+});
+
 test("런닝은 실내 런닝 모드로 — 기본 켜짐, 끄면 계정(profiles.indoor_run_mode)에 저장된다", async ({ page }) => {
   test.skip(!hasDb, "needs .env.test.local DB creds");
   const email = await createOnboardedAccount(page);

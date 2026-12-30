@@ -24,10 +24,10 @@ import {
   type SettingKind,
 } from "./indoor-run-session";
 import { CompanionSheet, FinishSheet, SettingSheet } from "./indoor-run-sheets";
-import { COMPANIONS, TreadmillSceneView, type CompanionKey, type SceneView } from "./treadmill-scene-view";
+import { COMPANIONS, DEFAULT_COMPANION, saveCompanion, useCompanion } from "./companion";
+import { TreadmillSceneView, type SceneView } from "./treadmill-scene-view";
 export type { IndoorRunResult } from "./indoor-run-session";
 
-const COMPANION_KEY = "heltch.treadmill.companion";
 const TICK_MS = 250;
 const SAVE_EVERY_MS = 5_000;
 const CHEER_EVERY_SEC = 180;
@@ -54,10 +54,6 @@ function writeStorage(key: string, value: string | null) {
   } catch {
     /* 저장소가 막힌 기기 — 이어하기만 안 된다 */
   }
-}
-function savedCompanion(): CompanionKey {
-  const saved = readStorage(COMPANION_KEY);
-  return COMPANIONS.find((c) => c.key === saved)?.key ?? "Mina";
 }
 
 /** 한 번 누르면 한 칸, 길게 누르면 계속. */
@@ -164,7 +160,7 @@ export function IndoorRunPanel({
   );
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const [view, setView] = useState<SceneView>("fp");
-  const [companion, setCompanion] = useState<CompanionKey>(savedCompanion);
+  const companion = useCompanion() ?? DEFAULT_COMPANION;
   const [cheerCount, setCheerCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(restored ? "달리던 기록을 불러왔어요" : null);
@@ -501,8 +497,7 @@ export function IndoorRunPanel({
         <CompanionSheet
           value={companion}
           onPick={(key) => {
-            setCompanion(key);
-            writeStorage(COMPANION_KEY, key);
+            saveCompanion(key);
             setSheet(null);
           }}
           onClose={() => setSheet(null)}

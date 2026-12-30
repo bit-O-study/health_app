@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
       },
       {
         // 풍경 사진 — 이름을 바꾸지 않고 고칠 수 있게 한 달만.
-        source: "/treadmill/photo/:file",
+        source: "/treadmill/:kind(photo|portrait)/:file",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
       },
       {
